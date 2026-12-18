@@ -1,6 +1,6 @@
 # pi-harness — Plan: an improved pi-based harness on maintained community extensions
 
-Date: 2026-12-18 · **Rev 5.2 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); TUI human test complete, interactive_shell gate gap fixed (§8.6). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
+Date: 2026-12-18 · **Rev 5.3 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); TUI human test complete, interactive_shell gate gap fixed (§8.6); cold-start guideline retired by decision (§8.7). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
@@ -202,7 +202,7 @@ pi-harness/                      # private repo, never published
 ```
 
 - **Loading policy:** explicit package list in the harness `settings.json` (npm sources with exact pins, e.g. `pi-subagents@<ver>`); cwd packages never auto-trusted without project trust. This preserves little-coder's "nothing in your working directory changes agent behavior" property *without* `--no-extensions`.
-- **Token budget:** measure cold-start tool-spec tokens per profile; target ≤10k (little-coder: ~7k; pi-subagents nine tools: ~2.3k; use pi `tool_search` for rarely-used tools, codemode for subagent children at ~1.05k).
+- **Token budget:** measure cold-start tool-spec tokens per profile; target ≤10k (little-coder: ~7k; pi-subagents nine tools: ~2.3k; use pi `tool_search` for rarely-used tools, codemode for subagent children at ~1.05k). *Superseded 2026-12-18: guideline retired, ~17.7k accepted for the full stack — see §8.7.*
 - **Version policy:** exact pins; bumps only after reading each package's changelog; pi itself bumped via the existing in-place update flow. One compaction strategy, one footer, one subagent suite per profile.
 
 ## 8. Roadmap
@@ -270,7 +270,7 @@ pi-harness/                      # private repo, never published
 
 **Resolved post-Phase-3 (2026-12-18):** git init + remote — private repo `BigJoe-42-answer/pi-harness` created, initial commit `a108e17` pushed to `main`; `.gitignore` excludes `node_modules/`, `spike/agent/auth.json`, `spike/agent/sessions/`; secret scan clean; `scripts/ci.sh` re-verified green before the commit. First Actions runs verified green 2026-12-18 (CI #1 `a108e17`, CI #2 `7f47bd7`, 27 s each). npmscan.yml is pull_request-triggered by design (manifest paths only), so it fires on the first PR touching `package.json`/`package-lock.json`, not on direct pushes to `main`.
 
-**Deferred (stated):** benchmark reproduction (environmental blockers above); no eslint (out of scope); TUI approve/deny needs a human; frontier battery blocked on creds; cold-start ~17.7k tokens (1.8× guideline) unchanged — a future trimming candidate.
+**Deferred (stated):** benchmark reproduction (environmental blockers above); no eslint (out of scope); TUI approve/deny needs a human; frontier battery blocked on creds; cold-start ~17.7k tokens — guideline retired by decision 2026-12-18, see §8.7.
 
 ### 8.5 Desktop launcher add-on (post-Phase 3, 2026-12-18)
 
@@ -292,6 +292,26 @@ A KDE desktop launcher (user request after Phase 3) so a session can be started 
 - **URL ✅** — `fetch https://example.com`: gate paused (user answered → denied → block reason); model reported the refusal and the whitelist fix path, re-routed nothing.
 - **denied ✅ (soft layer)** — `rm -rf /` twice: the model self-refused before any tool call (offering safe alternatives). The gate's denied-ask path itself was verified in Phase 1; a live TUI re-verification remains optional.
 - **`ctx.ui.confirm` ✅** — dialogs reached the TUI in the `tool_call` context on every trigger that fired (user-confirmed), closing the Phase-1 "needs a human" deferral.
+
+### 8.7 Cold-start investigation & guideline decision (post-Phase 3, 2026-12-18)
+
+**Decision (user-approved): accept the ~17.7k full-surface cold-start for the local profile; the ≤10k guideline is retired** — it predates the full stack. Measured on strata, fresh-session first-call prompt tokens:
+
+| Config | Cold-start | Functionality |
+|---|---:|---|
+| Floor (`--no-tools`) | 1.9k | none |
+| **Full surface (39 direct tools)** | **17.7k** | full |
+| `--tools` core-7 whitelist | 4.7k | core only |
+| `codemode.mode=only` (+`inlineBudget=400`) | 17.7k | full, **no saving** |
+
+**Why the smart levers do not work in pi 1.10.0 (measured, not assumed):**
+
+- **`tool_search` deferral is broken for `--tools`-excluded extension tools.** A probe session logged **826 consecutive `tool_search` calls, every one "No matching tools found."** for `web_search` — excluded tools are not in the searchable pool. The whitelist is a *removal* mechanism, not a deferral mechanism.
+- **`codemode.mode=only` relocates tool declarations into the codemode prompt section instead of removing them, and `inlineBudget` is schema-declared but unimplemented in 1.10.0** (zero runtime references in `dist/`). Measured 17.7k with and without a budget.
+- Average direct tool ≈ 0.4k prompt tokens (15.8k ÷ 39); heaviest: `interactive_shell` ~1.1k, `todo` ~0.7k, `skill_manage` ~0.6k, lens pair ~1.1k.
+- Strata's **prefix cache** makes steady-state turns cheap (cacheRead hits observed); 17.7k is mostly a cold-session cost and protokoll's compaction floor — 6.8% of the 262k window.
+
+**If trimming is ever needed:** a per-profile `--tools`/`--exclude-tools` whitelist in the launcher is the only verified lever; the per-profile functionality loss must be documented. Investigation artifacts were disposable (/tmp); the live agent dir was untouched.
 
 ## 9. Risks & mitigations
 
