@@ -1,0 +1,291 @@
+{
+  "pass": "lens",
+  "cwd": "/home/fred/bakeoff-ws",
+  "fixtures": {
+    "/home/fred/bakeoff-ws/err.ts": {
+      "ok": true,
+      "outcome": {
+        "toolCall": {
+          "type": "toolCall",
+          "id": "call_aaa5ed56808f48f880997e41/1",
+          "name": "lens_diagnostics",
+          "arguments": {
+            "source": "lsp",
+            "scope": "paths",
+            "path": "/home/fred/bakeoff-ws/err.ts",
+            "refreshRunners": "cheap"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Primary LSP (typescript): 3 diagnostics.\n\nL7:25: error[typescript] (1005): ')' expected.\nL3:7: error[typescript] (2322): Type 'string' is not assignable to type 'number'.\nL5:1: error[typescript] (2304): Cannot find name 'undefinedFunctionCall'.\n\nAuxiliary findings (1):\nL7:1: warning[ast-grep] (no-console-except-error): Avoid console.log/debug/warn in production code — use a logger or console.error inside catch only\n\nresult ok\nusage tokens=105 elapsed-ms=0 bytes=420 truncated=false"
+            }
+          ],
+          "details": {
+            "filePath": "/home/fred/bakeoff-ws/err.ts",
+            "mode": "file",
+            "severity": "all",
+            "serverScope": "all",
+            "primaryServerId": "typescript",
+            "primaryDiagnosticsCount": 3,
+            "auxiliaryDiagnosticsCount": 1,
+            "diagnostics": [
+              {
+                "line": 6,
+                "character": 24,
+                "severity": 1,
+                "message": "')' expected.",
+                "source": "typescript",
+                "code": 1005
+              },
+              {
+                "line": 2,
+                "character": 6,
+                "severity": 1,
+                "message": "Type 'string' is not assignable to type 'number'.",
+                "source": "typescript",
+                "code": 2322
+              },
+              {
+                "line": 4,
+                "character": 0,
+                "severity": 1,
+                "message": "Cannot find name 'undefinedFunctionCall'.",
+                "source": "typescript",
+                "code": 2304
+              },
+              {
+                "line": 6,
+                "character": 0,
+                "severity": 2,
+                "message": "Avoid console.log/debug/warn in production code — use a logger or console.error inside catch only",
+                "source": "ast-grep",
+                "code": "no-console-except-error"
+              }
+            ],
+            "totalDiagnostics": 4,
+            "truncated": false,
+            "unconfirmed": false,
+            "source": "lsp",
+            "scope": "paths"
+          },
+          "isError": false
+        },
+        "isError": false,
+        "durationMs": 1305
+      }
+    },
+    "/home/fred/bakeoff-ws/err.py": {
+      "ok": true,
+      "outcome": {
+        "toolCall": {
+          "type": "toolCall",
+          "id": "call_aaa5ed56808f48f880997e41/2",
+          "name": "lens_diagnostics",
+          "arguments": {
+            "source": "lsp",
+            "scope": "paths",
+            "path": "/home/fred/bakeoff-ws/err.py",
+            "refreshRunners": "cheap"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Primary LSP (python): 8 diagnostics.\n\nL5:12: error[Pyright]: Expected parameter name\nL6:5: error[Pyright]: Expected expression\nL5:12: error[Pyright]: Position-only parameter separator not allowed as first parameter\nL5:11: error[Pyright]: \"(\" was not closed\nL9:1: error[Pyright]: Expected \":\"\nL9:1: error[Pyright]: Expected expression\nL9:1: error[Pyright]: Statements must be separated by newlines or semicolons\nL3:7: error[Pyright] (reportUndefinedVariable): \"result_value\" is not defined\n\n\nresult ok\nusage tokens=123 elapsed-ms=0 bytes=489 truncated=false"
+            }
+          ],
+          "details": {
+            "filePath": "/home/fred/bakeoff-ws/err.py",
+            "mode": "file",
+            "severity": "all",
+            "serverScope": "all",
+            "primaryServerId": "python",
+            "primaryDiagnosticsCount": 8,
+            "auxiliaryDiagnosticsCount": 0,
+            "diagnostics": [
+              {
+                "line": 4,
+                "character": 11,
+                "severity": 1,
+                "message": "Expected parameter name",
+                "source": "Pyright"
+              },
+              {
+                "line": 5,
+                "character": 4,
+                "severity": 1,
+                "message": "Expected expression",
+                "source": "Pyright"
+              },
+              {
+                "line": 4,
+                "character": 11,
+                "severity": 1,
+                "message": "Position-only parameter separator not allowed as first parameter",
+                "source": "Pyright"
+              },
+              {
+                "line": 4,
+                "character": 10,
+                "severity": 1,
+                "message": "\"(\" was not closed",
+                "source": "Pyright"
+              },
+              {
+                "line": 8,
+                "character": 0,
+                "severity": 1,
+                "message": "Expected \":\"",
+                "source": "Pyright"
+              },
+              {
+                "line": 8,
+                "character": 0,
+                "severity": 1,
+                "message": "Expected expression",
+                "source": "Pyright"
+              },
+              {
+                "line": 8,
+                "character": 0,
+                "severity": 1,
+                "message": "Statements must be separated by newlines or semicolons",
+                "source": "Pyright"
+              },
+              {
+                "line": 2,
+                "character": 6,
+                "severity": 1,
+                "message": "\"result_value\" is not defined",
+                "source": "Pyright",
+                "code": "reportUndefinedVariable"
+              }
+            ],
+            "totalDiagnostics": 8,
+            "truncated": false,
+            "unconfirmed": false,
+            "source": "lsp",
+            "scope": "paths"
+          },
+          "isError": false
+        },
+        "isError": false,
+        "durationMs": 976
+      }
+    },
+    "/home/fred/bakeoff-ws/err-lint.py": {
+      "ok": true,
+      "outcome": {
+        "toolCall": {
+          "type": "toolCall",
+          "id": "call_aaa5ed56808f48f880997e41/3",
+          "name": "lens_diagnostics",
+          "arguments": {
+            "source": "lsp",
+            "scope": "paths",
+            "path": "/home/fred/bakeoff-ws/err-lint.py",
+            "refreshRunners": "cheap"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Primary LSP (python): 1 diagnostic.\n\nL4:7: error[Pyright] (reportUndefinedVariable): \"result_value\" is not defined\n\n\nresult ok\nusage tokens=29 elapsed-ms=0 bytes=115 truncated=false"
+            }
+          ],
+          "details": {
+            "filePath": "/home/fred/bakeoff-ws/err-lint.py",
+            "mode": "file",
+            "severity": "all",
+            "serverScope": "all",
+            "primaryServerId": "python",
+            "primaryDiagnosticsCount": 1,
+            "auxiliaryDiagnosticsCount": 0,
+            "diagnostics": [
+              {
+                "line": 3,
+                "character": 6,
+                "severity": 1,
+                "message": "\"result_value\" is not defined",
+                "source": "Pyright",
+                "code": "reportUndefinedVariable"
+              }
+            ],
+            "totalDiagnostics": 1,
+            "truncated": false,
+            "unconfirmed": false,
+            "source": "lsp",
+            "scope": "paths"
+          },
+          "isError": false
+        },
+        "isError": false,
+        "durationMs": 760
+      }
+    },
+    "/home/fred/bakeoff-ws/err.c": {
+      "ok": true,
+      "outcome": {
+        "toolCall": {
+          "type": "toolCall",
+          "id": "call_aaa5ed56808f48f880997e41/4",
+          "name": "lens_diagnostics",
+          "arguments": {
+            "source": "lsp",
+            "scope": "paths",
+            "path": "/home/fred/bakeoff-ws/err.c",
+            "refreshRunners": "cheap"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Primary LSP (cpp): 2 diagnostics.\n\nL5:20: error[clang] (undeclared_var_use): Use of undeclared identifier 'missing_variable'\nL8:20: warning[clang] (-Wformat): Format specifies type 'int' but the argument has type 'int *'\n\n\nresult ok\nusage tokens=56 elapsed-ms=0 bytes=221 truncated=false"
+            }
+          ],
+          "details": {
+            "filePath": "/home/fred/bakeoff-ws/err.c",
+            "mode": "file",
+            "severity": "all",
+            "serverScope": "all",
+            "primaryServerId": "cpp",
+            "primaryDiagnosticsCount": 2,
+            "auxiliaryDiagnosticsCount": 0,
+            "diagnostics": [
+              {
+                "line": 4,
+                "character": 19,
+                "severity": 1,
+                "message": "Use of undeclared identifier 'missing_variable'",
+                "source": "clang",
+                "code": "undeclared_var_use"
+              },
+              {
+                "line": 7,
+                "character": 19,
+                "severity": 2,
+                "message": "Format specifies type 'int' but the argument has type 'int *'",
+                "source": "clang",
+                "code": "-Wformat"
+              }
+            ],
+            "totalDiagnostics": 2,
+            "truncated": false,
+            "unconfirmed": false,
+            "source": "lsp",
+            "scope": "paths"
+          },
+          "isError": false
+        },
+        "isError": false,
+        "durationMs": 671
+      }
+    }
+  }
+}

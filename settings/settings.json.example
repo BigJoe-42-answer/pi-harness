@@ -1,0 +1,54 @@
+{
+  "_comment": [
+    "pi-harness agent settings — materialise to $PI_HARNESS_AGENT_DIR/settings.json",
+    "(install.sh does this). packages[] is the EXPLICIT, exact-pinned community",
+    "stack; nothing in a cwd is auto-loaded (PLAN.md §7 loading policy). The",
+    "harness's OWN extensions (approval-gate, benchmark-profiles) are NOT listed",
+    "here — the launcher loads them with -e flags, and cc-safety-net is a repo",
+    "npm dependency used as a library by approval-gate, not a pi package.",
+    "Bump a pin only after reading that package's changelog (PLAN.md §7).",
+    "",
+    "Phase 2 stack (one extension per capability slot, §9): protokoll=compaction,",
+    "hermes-memory=memory+session-search, rpiv-todo=todo, plan-mode, checkpoints,",
+    "background, interactive-shell, pi-lens=code intelligence (bake-off winner).",
+    "",
+    "EXCLUSIONS (evidence in reports/phase2-full-stack-report.md):",
+    "- @ogulcancelik/pi-session-recall: its session_search tool name HARD-CONFLICTS",
+    "  with pi-hermes-memory's (pi aborts the whole session on conflict — verified).",
+    "  hermes's FTS5 session_search covers the recall slot.",
+    "- @narumitw/pi-lsp: lost the lens/lsp bake-off (7/9 vs lens 8/9 planted-error",
+    "  recall; BYO-server setup burden — lens self-manages typescript/Pyright/clang).",
+    "",
+    "The 'harness' block is read by benchmark-profiles (per-model profile split:",
+    "local strata sets temperature; frontier anthropic//openai/ must NOT — hosted",
+    "reasoning models 400 on it). Keys are PREFIXES (strata/ matches every strata",
+    "model), not globs. See settings/PROFILES.md for the full local-vs-frontier split.",
+    "",
+    "SKILLS: the repo's skills/ dir (research-workflow, benchmark-reproduction) is the versioned source; install.sh deploys it to <agent-dir>/skills, which pi auto-discovers as USER skills (globalBaseDir=agentDir). No settings key is needed: the settings 'skills' array is an enable/disable FILTER for auto-discovered dirs (patterns !exclude / +include / -exclude), NOT a path source - a bare relative path there is a no-op. Skills are prompt content (name+description+path go in the system prompt, full text loads on demand), NOT tools - they do not change the 46-tool surface."
+  ],
+  "quietStartup": true,
+  "defaultProvider": "strata",
+  "defaultModel": "qwen4-35b-a3b-ud-q6_k_xl",
+  "theme": "dark",
+  "harness": {
+    "default_model_profile": {},
+    "model_profiles": {
+      "strata/": { "temperature": 0.2 },
+      "anthropic/": {},
+      "openai/": {}
+    }
+  },
+  "packages": [
+    "npm:pi-subagents@0.90.0",
+    "npm:pi-web-access@0.49.0",
+    "npm:pi-agent-browser-native@0.9.90",
+    "npm:pi-protokoll@0.9.14",
+    "npm:pi-hermes-memory@0.13.0",
+    "npm:@juicesharp/rpiv-todo@2.16.0",
+    "npm:@narumitw/pi-plan-mode@0.67.0",
+    "npm:pi-checkpoints@0.1.1",
+    "npm:pi-background@0.4.19",
+    "npm:pi-interactive-shell@0.18.0",
+    "npm:pi-lens@4.6.2"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "pi-protokoll config for the pi-harness LOCAL profile — materialise to",
+    "$PI_HARNESS_AGENT_DIR/protokoll.json (install.sh). pi-protokoll is the ONE",
+    "compaction engine for the local profile (PLAN §9 one-per-slot rule): it",
+    "replaces pi's summarising compaction with a running per-turn <protocol>",
+    "block and tiered folds at compaction time (purpose-built for local models).",
+    "Keys below restate the load-bearing defaults explicitly; everything else",
+    "uses pi-protokoll defaults (keepRecentTurns:3, detailMaxTokens:30000, etc.).",
+    "auxiliaryModel '' = protocol requests use the session model (strata). On a",
+    "frontier profile you could point it at a stronger model. followUp:true issues",
+    "a short follow-up request when the model omits a protocol block — keep it;",
+    "compaction integrity depends on the blocks existing."
+  ],
+  "enabled": true,
+  "compaction": "protocol",
+  "auxiliaryModel": "",
+  "inline": true,
+  "followUp": true
+}

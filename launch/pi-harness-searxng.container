@@ -1,0 +1,29 @@
+# SearXNG for pi-harness web search (pi-web-access, searxngBaseUrl first).
+#
+# Session-scoped by design: launch/start-pi-harness.sh starts this unit on launch
+# and stops it when the last pi-harness session exits. There is deliberately NO
+# [Install] section (never enabled at boot) and Restart=no — a boot-enabled or
+# auto-restarting unit would fight the session that deliberately stopped it.
+#
+# The launcher REUSES an already-reachable SearXNG on 127.0.0.1:8888 (e.g. one
+# started by another session or by little-coder's lc-searxng) and only starts
+# this unit when nothing answers — so two harness sessions, or a harness +
+# little-coder session, share one container instead of fighting over the port.
+#
+# Install once (the settings.yml the Volume needs must exist — JSON format
+# enabled, secret_key set, limiter off for loopback):
+#   install -D -m 644 launch/pi-harness-searxng.container ~/.config/containers/systemd/pi-harness-searxng.container
+#   systemctl --user daemon-reload
+#
+# Bound to 127.0.0.1 ONLY: an open LAN proxy is not what this is for, and the
+# url-gate whitelist entry (127.0.0.1:8888) stays a loopback host.
+
+[Container]
+ContainerName=pi-harness-searxng
+Image=docker.io/searxng/searxng:latest
+PublishPort=127.0.0.1:8888:8080
+Volume=%h/.config/pi-harness/searxng/settings.yml:/etc/searxng/settings.yml:ro
+PodmanArgs=--memory=512m --cpus=2
+
+[Service]
+Restart=no

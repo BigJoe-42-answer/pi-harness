@@ -1,0 +1,10 @@
+{
+  "_comment": [
+    "pi-web-access config — materialise to $PI_HARNESS_AGENT_DIR/web-search.json.",
+    "Self-hosted SearXNG first (loopback, keyless); pi-web-access falls back to",
+    "DuckDuckGo when SearXNG is unreachable. SSRF guard stays on; keep",
+    "fetchRouting.allowRemoteHostedProviders OFF (PLAN.md §4 web slot).",
+    "The SearXNG endpoint is loopback, so it is exempt from the url-gate whitelist."
+  ],
+  "searxngBaseUrl": "http://127.0.0.1:8888"
+}

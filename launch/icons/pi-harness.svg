@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- pi-harness launcher icon. Distinct from the little-coder family
+       (indigo/teal/amber vs honey/brown): a bold vector pi — the harness
+       identity — secured by an amber seatbelt-style harness sash with
+       stitching, over a deep-indigo card. The pi is drawn from paths (not
+       <text>) so it renders identically on every system, no font needed. -->
+  <defs>
+    <linearGradient id="phBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2C2A5E"/>
+      <stop offset="1" stop-color="#141227"/>
+    </linearGradient>
+    <linearGradient id="phPi" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="180">
+      <stop offset="0" stop-color="#8CF5E6"/>
+      <stop offset="1" stop-color="#2DD4BF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- card + subtle inner rim -->
+  <rect x="16" y="16" width="224" height="224" rx="44" fill="url(#phBg)"/>
+  <rect x="17" y="17" width="222" height="222" rx="43" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="1.5"/>
+
+  <!-- harness sash (seatbelt) behind the pi, with stitching -->
+  <line x1="46" y1="42" x2="214" y2="214" stroke="#F59E0B" stroke-width="30" stroke-linecap="round"/>
+  <line x1="54" y1="50" x2="206" y2="206" stroke="#F2EBDC" stroke-opacity="0.4" stroke-width="2.5" stroke-dasharray="7 7" stroke-linecap="round"/>
+
+  <!-- pi (vector paths, no font dependency) -->
+  <g stroke="url(#phPi)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 84 90 H 172"/>
+    <path d="M 103 90 V 168"/>
+    <path d="M 153 90 V 148 Q 153 168 173 168"/>
+  </g>
+</svg>

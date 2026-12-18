@@ -1,0 +1,29 @@
+{
+  "_comment": [
+    "MACHINE-SPECIFIC. pi-harness model providers — materialise to",
+    "$PI_HARNESS_AGENT_DIR/models.json. This is the strata local-server profile",
+    "used during the spike; edit baseUrl/model to your own server, or add other",
+    "providers. apiKey uses the $LLAMACPP_API_KEY env var (the launcher/transport",
+    "supplies it; see ~/.config/strata/key). A provider with exactly one slot",
+    "serves one prompt at a time — keep concurrent sessions in mind."
+  ],
+  "default": "strata/qwen4-35b-a3b-ud-q6_k_xl",
+  "providers": {
+    "strata": {
+      "api": "openai-completions",
+      "baseUrl": "http://192.168.40.112:8080/v1",
+      "apiKey": "$LLAMACPP_API_KEY",
+      "models": [
+        {
+          "id": "qwen4-35b-a3b-ud-q6_k_xl",
+          "name": "Qwen4 35B A3B UD (strata local)",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 262144,
+          "maxTokens": 16384,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,237 @@
+/**
+ * approval-gate — the harness's single pause-and-ask safety gate (PLAN.md §4.1).
+ *
+ * Contract: when a command, tool call, or URL request is DENIED, when sudo/root
+ * escalation is needed, or when an application is NOT AVAILABLE, the harness
+ * pauses and queries the user. It never silently works around the block, retries
+ * through another route, or guesses.
+ *
+ * This extension is the ONE command-safety gate. It delegates destructive-command
+ * parsing to cc-safety-net's LIBRARY api (checkCommand) and converts a denial into
+ * an ask — which is why cc-safety-net is NOT installed as a separate pi package
+ * here: its own pi extension hard-blocks with no ask, which would defeat §4.1.
+ *
+ * Triggers (each pauses via ctx.ui.confirm in a TUI; all FAIL CLOSED — block with
+ * an instructive reason — when there is no UI, e.g. a subagent or headless run):
+ *   1. denied      — cc-safety-net checkCommand returns deny
+ *   2. sudo        — privilege escalation (sudo/doas/pkexec/su), incl. `sh -c "sudo"`
+ *   3. missing-app — a leading binary is not on PATH
+ *   4. url         — a URL (in a tool input or a shell command) is not whitelisted
+ *
+ * Approval is session-scoped: an approved command is remembered for this process
+ * only; an approved URL host is remembered via gate.rememberHost. Nothing is
+ * persisted, so an approval never outlives the session it was given in.
+ *
+ * Refusal messages are written to CHANGE behaviour (little-coder lesson): each one
+ * states what is refused and why, and forbids re-routing through another
+ * interpreter/tool for the same effect — otherwise the model re-issues the call a
+ * different way and the user never sees an ask.
+ */
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  getUrlGateMode,
+  extractTargetUrl,
+  extractCommandUrls,
+  loadWhitelistIfChanged,
+  isUrlAllowed,
+  isSessionAllowed,
+  rememberHost,
+  urlRefusalReason,
+  isShellTool,
+  type WhitelistState,
+} from "./gate.ts";
+import { detectEscalation, extractBinaries, type Escalation } from "./shell.ts";
+import { findMissingApps, missingAppRefusalReason } from "./missing-app.ts";
+
+// ── cc-safety-net library (lazy, resilient) ───────────────────────────────
+// Loaded on first use via dynamic import (the shape proven to resolve under pi's
+// jiti loader). If it ever fails, command-safety checks are skipped with a loud
+// warning rather than taking the whole gate down — the other triggers still run.
+type CheckResult = { kind: "allow" } | { kind: "deny"; reason: string; ruleId: string };
+let checkCommand: ((input: { command: string; cwd: string }) => CheckResult) | null = null;
+let ccsnLoadAttempted = false;
+async function getCheckCommand() {
+  if (!ccsnLoadAttempted) {
+    ccsnLoadAttempted = true;
+    try {
+      const m = (await import("cc-safety-net/api")) as { checkCommand: typeof checkCommand };
+      checkCommand = m.checkCommand;
+    } catch (e: any) {
+      console.error(
+        "approval-gate: cc-safety-net unavailable — destructive-command checks are DISABLED for this session: " +
+          (e?.message ?? e),
+      );
+    }
+  }
+  return checkCommand;
+}
+
+// ── session-scoped approvals ──────────────────────────────────────────────
+// Exact command strings the user approved this session. Never persisted.
+const approvedCommands = new Set<string>();
+
+// ── confirm helper (fail closed without a UI) ─────────────────────────────
+/** Ask the user. Returns true only when a real UI confirmed; false when denied,
+ *  when there is no UI (subagent/headless), or when ctx is stale/throwing. */
+async function confirmOrBlock(ctx: any, title: string, message: string): Promise<boolean> {
+  try {
+    if (!ctx || ctx.hasUI === false) return false;
+    if (typeof ctx?.ui?.confirm !== "function") return false;
+    return !!(await ctx.ui.confirm(title, message));
+  } catch {
+    return false; // stale ctx (session replaced/reloaded) or UI error → fail closed
+  }
+}
+
+let whitelist: WhitelistState | null = null;
+
+export default function (pi: ExtensionAPI) {
+  pi.on("tool_call", async (event: any, ctx: any) => {
+    const toolName = String(event?.toolName ?? "");
+    const input: any = event?.input ?? event?.args;
+    const cwd: string = ctx?.cwd ?? event?.cwd ?? process.cwd();
+
+    // ── shell commands: the four triggers that apply to a command ─────────
+    if (isShellTool(toolName) && typeof input?.command === "string" && input.command.trim() !== "") {
+      const command = input.command;
+
+      // (1) denied — cc-safety-net parses what the command actually does.
+      const check = await getCheckCommand();
+      if (check) {
+        let result: CheckResult;
+        try {
+          result = check({ command, cwd });
+        } catch (e: any) {
+          // A broken parser must not silently allow: fail closed and say so.
+          result = { kind: "deny", reason: `cc-safety-net check failed: ${e?.message ?? e}`, ruleId: "internal" };
+        }
+        if (result.kind === "deny" && !approvedCommands.has(command)) {
+          const ok = await confirmOrBlock(
+            ctx,
+            `Blocked by cc-safety-net (${result.ruleId})`,
+            `This command was flagged as unsafe:\n\n${command}\n\nReason: ${result.reason}\n\nRun it anyway for this session?`,
+          );
+          if (!ok) return { block: true, reason: deniedRefusalReason(command, result) };
+          approvedCommands.add(command);
+        }
+      }
+
+      // (2) sudo / privilege escalation.
+      const esc = detectEscalation(command);
+      if (esc && !approvedCommands.has(command)) {
+        const ok = await confirmOrBlock(
+          ctx,
+          `Privilege escalation requested (${esc.binary})`,
+          `This command needs root, and the harness paused to ask instead of running it:\n\n${command}\n\n` +
+            `Run it with sudo/root for this session? (You can also run it yourself — recommended: ` +
+            `LOG=$(mktemp); sudo <cmd> 2>&1 | tee "$LOG" so the result can be verified from the log.)`,
+        );
+        if (!ok) return { block: true, reason: sudoRefusalReason(esc, command) };
+        approvedCommands.add(command);
+      }
+
+      // (3) missing application.
+      const missing = findMissingApps(extractBinaries(command), process.env.PATH ?? "", cwd);
+      if (missing.length > 0 && !approvedCommands.has(command)) {
+        const names = missing.map((m) => m.binary).join(", ");
+        const ok = await confirmOrBlock(
+          ctx,
+          `Missing application: ${names}`,
+          `This command needs an application that does not appear to be installed:\n\n${command}\n\n` +
+            `Missing: ${names}\n\nProceed anyway (it will likely fail), or tell the user to install it?`,
+        );
+        if (!ok) return { block: true, reason: missingAppRefusalReason(names, command) };
+        approvedCommands.add(command);
+      }
+
+      // (4) URLs named inside the command.
+      const urlBlock = await gateUrls(extractCommandUrls(command), toolName, command, ctx, cwd);
+      if (urlBlock) return urlBlock;
+
+      return; // shell command cleared every gate
+    }
+
+    // ── URL-bearing tool calls (fetch_content, agent_browser, any input.url) ──
+    const direct = extractTargetUrl(toolName, input);
+    if (direct) {
+      return gateUrls([direct], toolName, undefined, ctx, cwd);
+    }
+
+    return;
+  });
+}
+
+/** Gate a list of URLs. Returns a block result, or undefined when all are allowed
+ *  (whitelisted, session-approved, or the gate is off). */
+async function gateUrls(
+  urls: string[],
+  toolName: string,
+  shellCommand: string | undefined,
+  ctx: any,
+  _cwd: string,
+): Promise<{ block: true; reason: string } | undefined> {
+  const mode = getUrlGateMode();
+  if (mode === "off" || urls.length === 0) return;
+
+  const state = loadWhitelistIfChanged(whitelist);
+  if (state.loadError) {
+    try {
+      ctx?.ui?.notify?.(`approval-gate: ${state.loadError}`, "warning");
+    } catch {
+      /* stale ctx — the fail-closed path below still applies */
+    }
+  }
+  whitelist = state;
+
+  for (const url of urls) {
+    if (isUrlAllowed(url, state.patterns) || isSessionAllowed(url)) continue;
+
+    const noUI = !ctx || ctx.hasUI === false || typeof ctx?.ui?.confirm !== "function";
+    if (mode === "block" || noUI) {
+      return { block: true, reason: urlRefusalReason(url, toolName, mode === "block" ? "block" : "no-ui") };
+    }
+
+    const shown = shellCommand ? `${toolName} command:\n${shellCommand}\n` : `${toolName}: ${url}\n`;
+    const confirmed = await confirmOrBlock(
+      ctx,
+      `URL not on the allowlist`,
+      `${shown}\nHost: ${safeHost(url)}\n\nAllow access to ${safeHost(url)}? ` +
+        `(approved hosts stay allowed for this session; add them permanently to ${state.path})`,
+    );
+    if (!confirmed) return { block: true, reason: urlRefusalReason(url, toolName, "ask") };
+    rememberHost(url);
+  }
+  return;
+}
+
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url.slice(0, 80);
+  }
+}
+
+// ── refusal messages (must change behaviour, not just say no) ─────────────
+
+function deniedRefusalReason(command: string, result: { reason: string; ruleId: string }): string {
+  return (
+    `approval-policy (§4.1 denied): this command was refused by the safety net (rule: ${result.ruleId}).\n` +
+    `Reason: ${result.reason}\n\n` +
+    `Do NOT retry it, and do NOT reach for another interpreter (python3 -c, node -e, env bash -c, find -exec) ` +
+    `or another tool to get the same effect — that defeats a limit the user set on purpose and wastes your ` +
+    `budget. Tell the user exactly what was refused and why, then continue with the rest of the task.`
+  );
+}
+
+function sudoRefusalReason(esc: Escalation, command: string): string {
+  const via = esc.viaInlineCode ? ` (hidden inside an interpreter's inline-code flag)` : "";
+  return (
+    `approval-policy (§4.1 sudo): this command needs root${via}, and the harness paused to ask the user instead ` +
+    `of running it: ${command}\n` +
+    `Do NOT retry without root, and do NOT reach for another interpreter, wrapper, or tool to get the same ` +
+    `effect — that defeats a limit the user set on purpose. Tell the user the command was refused pending their ` +
+    `approval, hand them the exact command to run themselves (recommended: LOG=$(mktemp); sudo <cmd> 2>&1 | tee ` +
+    `"$LOG" so the result can be verified from the log), then continue with the rest of the task.`
+  );
+}

@@ -1,0 +1,10 @@
+# dependencies (installed via install.sh; lockfile is committed, tree is not)
+node_modules/
+
+# spike artifacts that are reproducible or sensitive
+spike/agent/auth.json
+spike/agent/sessions/
+
+# misc
+*.log
+.DS_Store

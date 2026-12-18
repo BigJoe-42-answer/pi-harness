@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=pi-harness
+Name[en_US]=pi-harness
+GenericName=pi coding harness
+Comment=Start a pi-harness session (strata local model, session-scoped SearXNG)
+Keywords=pi;harness;coding;agent;strata;llama;
+# .desktop Exec cannot do shell assignments, so env VAR=... sets the web
+# provider; the launcher (launch/start-pi-harness.sh) owns the session-scoped
+# SearXNG lifecycle + sources ~/.config/strata/key. Path= makes pi run with the
+# repo as cwd (the launcher's documented requirement). install.sh --desktop
+# substitutes the canonical repo path below with the actual checkout root.
+Exec=env PI_HARNESS_WEB_PROVIDER=searxng /home/fred/Projects/pi-harness/launch/start-pi-harness.sh
+Icon=pi-harness
+Path=/home/fred/Projects/pi-harness
+Terminal=true
+StartupNotify=true
+Categories=Development;
+X-KDE-SubstituteUID=false
+X-KDE-Username=

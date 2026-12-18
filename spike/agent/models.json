@@ -1,0 +1,21 @@
+{
+  "default": "strata/qwen4-35b-a3b-ud-q6_k_xl",
+  "providers": {
+    "strata": {
+      "api": "openai-completions",
+      "baseUrl": "http://192.168.40.112:8080/v1",
+      "apiKey": "$LLAMACPP_API_KEY",
+      "models": [
+        {
+          "id": "qwen4-35b-a3b-ud-q6_k_xl",
+          "name": "Qwen4 35B A3B UD (strata local, spike)",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 262144,
+          "maxTokens": 16384,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    }
+  }
+}

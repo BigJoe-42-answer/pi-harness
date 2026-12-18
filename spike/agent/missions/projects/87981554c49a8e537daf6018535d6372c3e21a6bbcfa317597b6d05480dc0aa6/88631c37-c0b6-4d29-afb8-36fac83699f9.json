@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "88631c37-c0b6-4d29-afb8-36fac83699f9",
+  "title": "[prompt redacted]",
+  "objective": "[prompt redacted]",
+  "status": "completed",
+  "createdAt": "2026-12-18T17:31:42.227Z",
+  "updatedAt": "2026-12-18T17:31:47.888Z",
+  "runs": [
+    {
+      "runId": "6ab9f0d0-f6e2-4a45-88e6-36b76705dd55",
+      "mode": "single",
+      "agent": "worker",
+      "status": "completed",
+      "startedAt": "2026-12-18T17:31:47.887Z",
+      "completedAt": "2026-12-18T17:31:47.887Z",
+      "usage": {
+        "tokens": 3530
+      }
+    }
+  ],
+  "workflowChildren": [],
+  "decisions": [],
+  "artifacts": [
+    {
+      "kind": "output",
+      "path": "/home/fred/Projects/pi-harness/spike/agent/sessions/--home-fred--/subagent-artifacts/6ab9f0d0-f6e2-4a45-88e6-36b76705dd55_worker_0_output.md"
+    },
+    {
+      "kind": "other",
+      "path": "/home/fred/Projects/pi-harness/spike/agent/sessions/--home-fred--/subagent-artifacts/6ab9f0d0-f6e2-4a45-88e6-36b76705dd55_worker_0_transcript.jsonl",
+      "description": "Child transcript"
+    }
+  ],
+  "receipts": [],
+  "cwd": "/home/fred",
+  "ownerSessionId": "/home/fred/Projects/pi-harness/spike/agent/sessions/--home-fred--/2026-12-18T17-31-36-150Z_01a28a35-9155-7477-9d09-77f7905103a5.jsonl",
+  "summary": "Run fan-out: 1/64 used, 63 remaining\n391",
+  "acceptance": {
+    "status": "rejected",
+    "evidenceStatus": "rejected",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "declared writer acceptance role"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "declared writer acceptance role"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "attestation",
+        "status": "failed",
+        "message": "Structured acceptance report not found."
+      }
+    ],
+    "verifyRuns": [],
+    "childReportParseError": "Structured acceptance report not found."
+  }
+}

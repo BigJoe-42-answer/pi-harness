@@ -1,0 +1,42 @@
+name: CI
+
+# Install sanity + types + tests on every push/PR. `npm ci` verifies that every
+# lockfile entry is resolvable and matches its pinned `resolved`+`integrity`
+# before extracting anything, so a lockfile regression fails CI instead of
+# every user's `npm install`. Typecheck + the vitest suite are the loud gate
+# that keeps a pin bump from silently changing agent behavior (PLAN.md §9:
+# "regression suite catches breakage at bump time").
+#
+# Runtime posture is --ignore-scripts everywhere (install.sh + this workflow),
+# the CI counterpart of the supply-chain review in PLAN.md §9. The full
+# lockfile supply-chain scan (install scripts / swapped tarballs / overrides /
+# vulns on the PR diff) is the separate npmscan.yml workflow.
+#
+# NOTE: this repo is not yet a git checkout in the build environment, so these
+# workflows are the CI *definition*; `scripts/ci.sh` runs the identical gates
+# locally (typecheck + tests + lockfile integrity) until a git remote exists.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    name: typecheck + test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          # Matches package.json#engines.node (>= 22.19.0) — the declared floor.
+          node-version: '22'
+          cache: 'npm'
+
+      # --ignore-scripts: supply-chain posture (no lifecycle scripts run).
+      - run: npm ci --ignore-scripts
+
+      - run: npm run typecheck
+
+      - run: npm test

@@ -1,0 +1,23 @@
+{
+  "_comment": [
+    "URL allowlist for approval-gate's url gate — materialise to",
+    "${XDG_CONFIG_HOME:-~/.config}/pi-harness/url-whitelist.json (or point",
+    "PI_HARNESS_URL_WHITELIST at it). ONE file, ONE location; absent = fail closed",
+    "(every URL asks). Pattern forms: host, *.host (apex+subdomains), host/path",
+    "prefix, or full https://host/path. NEVER whitelist attacker-writable hosts",
+    "(*.github.io, pastebins) or proxy/mirror hosts (r.jina.ai, web.archive.org)",
+    "— they relay arbitrary content past the gate (little-coder url-gate lesson).",
+    "127.0.0.1:8888 is the loopback SearXNG; add the hosts you actually research."
+  ],
+  "allowed": [
+    "127.0.0.1:8888",
+    "github.com",
+    "*.github.com",
+    "raw.githubusercontent.com",
+    "npmjs.com",
+    "registry.npmjs.org",
+    "nodejs.org",
+    "pi.dev",
+    "duckduckgo.com"
+  ]
+}

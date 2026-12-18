@@ -1,0 +1,26 @@
+{
+  "_comment": [
+    "§4.1 approval policy — the pause-and-ask contract (PLAN.md §4.1). These are",
+    "the DEFAULTS approval-gate already implements; this file documents them and",
+    "is the reference for the Phase-1 settings merge. approval-gate reads its",
+    "behaviour from these keys (env overrides: PI_HARNESS_URL_GATE, etc.).",
+    "",
+    "Contract: when a command/tool call/URL is DENIED, when sudo is needed, or",
+    "when an application is NOT AVAILABLE, the harness PAUSES and asks the user.",
+    "It never silently works around a block, re-routes through another",
+    "interpreter, or guesses. A denial is an answer.",
+    "",
+    "approval_scope 'session' = approvals live for the process only, never",
+    "persisted. 'block' is the strict per-trigger option (refuse without asking,"
+  ],
+  "harness": {
+    "approval_policy": {
+      "denied_call": "ask",
+      "sudo": "ask",
+      "missing_app": "ask",
+      "workaround_after_denial": "forbid",
+      "url_gate": "ask",
+      "approval_scope": "session"
+    }
+  }
+}

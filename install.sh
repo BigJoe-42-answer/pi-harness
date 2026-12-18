@@ -1,0 +1,198 @@
+#!/bin/bash
+# pi-harness installer. Idempotent — safe to re-run after a version bump.
+#
+#   ./install.sh            # core: deps + agent dir + pinned community packages
+#   ./install.sh --desktop  # + Desktop launcher + icon (~/Desktop + application menu)
+#   ./install.sh --searxng  # + install the session-scoped SearXNG quadlet
+#
+# What it does (PLAN.md §7):
+#   1. check node >= 22.19 (pi's floor)
+#   2. npm install --ignore-scripts  (cc-safety-net library + pinned pi devDep)
+#   3. materialise the agent dir from settings/*.example (settings, web-search,
+#      models, approval-policy), deploy skills/ as pi user skills, and the url
+#      whitelist under the XDG config home
+#   4. `pi install` the exact-pinned community packages (pi-subagents,
+#      pi-web-access, pi-agent-browser-native) — these load from the agent dir's
+#      settings.json packages[]. cc-safety-net is NOT a pi package: approval-gate
+#      uses it as a library (step 2).
+#   5. chmod the launcher
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AGENT_DIR="${PI_HARNESS_AGENT_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/pi-harness/agent}"
+CFG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+WANT_DESKTOP=0
+WANT_SEARXNG=0
+for arg in "$@"; do
+  case "$arg" in
+    --desktop) WANT_DESKTOP=1 ;;
+    --searxng) WANT_SEARXNG=1 ;;
+    *) echo "unknown option: $arg (try --desktop or --searxng)" >&2; exit 2 ;;
+  esac
+done
+
+# Exact pins — bump ONLY after reading each package's changelog (PLAN.md §7).
+# One extension per capability slot (§9). Exclusions with evidence in
+# reports/phase2-full-stack-report.md: pi-session-recall (session_search name
+# hard-conflicts with pi-hermes-memory) and pi-lsp (lost the lens/lsp bake-off).
+PACKAGES=(
+  "npm:pi-subagents@0.90.0"
+  "npm:pi-web-access@0.49.0"
+  "npm:pi-agent-browser-native@0.9.90"
+  "npm:pi-protokoll@0.9.14"
+  "npm:pi-hermes-memory@0.13.0"
+  "npm:@juicesharp/rpiv-todo@2.16.0"
+  "npm:@narumitw/pi-plan-mode@0.67.0"
+  "npm:pi-checkpoints@0.1.1"
+  "npm:pi-background@0.4.19"
+  "npm:pi-interactive-shell@0.18.0"
+  "npm:pi-lens@4.6.2"
+)
+
+echo "==> pi-harness install"
+echo "    repo:      $HERE"
+echo "    agent dir: $AGENT_DIR"
+
+# ── 1. node check ──────────────────────────────────────────────────────────
+if ! command -v node >/dev/null 2>&1; then
+  echo "ERROR: node not found. pi-harness needs node >= 22.19 (pi's floor)." >&2
+  exit 1
+fi
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+NODE_FULL="$(node -p 'process.versions.node')"
+if [ "$NODE_MAJOR" -lt 22 ]; then
+  echo "ERROR: node $NODE_FULL is too old — pi needs >= 22.19.0." >&2
+  exit 1
+fi
+echo "==> node $NODE_FULL ok"
+
+# ── 2. repo dependencies (--ignore-scripts: supply-chain posture) ──────────
+echo "==> npm install --ignore-scripts (cc-safety-net + pi devDep)"
+cd "$HERE"
+npm install --ignore-scripts --no-audit --no-fund
+
+# ── 3. materialise the agent dir from the examples ─────────────────────────
+echo "==> agent dir: $AGENT_DIR"
+mkdir -p "$AGENT_DIR"
+copy_example() { # <src.example> <dest-name> [only-if-absent]
+  local src="$HERE/settings/$1" dst="$AGENT_DIR/$2" flag="${3:-}"
+  [ -f "$src" ] || { echo "    missing example: $src" >&2; return 0; }
+  if [ "$flag" = "keep" ] && [ -f "$dst" ]; then
+    echo "    keeping existing $2"
+    return 0
+  fi
+  # Strip the _comment documentation key so the live file is clean pi config.
+  python3 - "$src" "$dst" <<'PY'
+import json, sys
+src, dst = sys.argv[1], sys.argv[2]
+with open(src) as f:
+    doc = json.load(f)
+doc.pop("_comment", None)
+with open(dst, "w") as f:
+    json.dump(doc, f, indent=2)
+    f.write("\n")
+PY
+  echo "    wrote $2"
+}
+copy_example settings.json.example settings.json
+copy_example web-search.json.example web-search.json
+copy_example models.json.example models.json keep
+copy_example approval-policy.example approval-policy.json keep
+
+# Phase 2 package configs (landed in the agent dir so they survive a repo move).
+# pi-lens reads its global config from $PI_CODING_AGENT_DIR/extensions/pi-lens.json;
+# hermes-memory from $PI_CODING_AGENT_DIR/hermes-memory-config.json. "keep" so a
+# user's edits are never clobbered (delete the file to re-materialise defaults).
+mkdir -p "$AGENT_DIR/extensions"
+copy_example protokoll.json.example protokoll.json keep
+copy_example pi-lens.json.example extensions/pi-lens.json keep
+copy_example hermes-memory-config.json.example hermes-memory-config.json keep
+
+# Skills: the repo's skills/ dir is the versioned source (research-workflow,
+# benchmark-reproduction — ported from little-coder). Deploy it to $AGENT_DIR/skills,
+# which pi auto-discovers as USER skills (pi's globalBaseDir = the agent dir). The
+# settings.json "skills" array is only an enable/disable filter for auto-discovered
+# dirs, NOT a path source, so this deployment is the registration step. Repo is the
+# source of truth: put custom skills in skills/, not the agent dir (this refreshes it).
+if [ -d "$HERE/skills" ]; then
+  rm -rf "$AGENT_DIR/skills"
+  cp -R "$HERE/skills" "$AGENT_DIR/skills"
+  echo "    deployed skills/ -> $AGENT_DIR/skills"
+fi
+
+# URL whitelist lives under the XDG config home (approval-gate reads it there),
+# NOT the agent dir. Never clobber an existing one.
+WL_DIR="$CFG_HOME/pi-harness"
+mkdir -p "$WL_DIR"
+if [ ! -f "$WL_DIR/url-whitelist.json" ]; then
+  python3 - "$HERE/settings/url-whitelist.json.example" "$WL_DIR/url-whitelist.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    doc = json.load(f)
+doc.pop("_comment", None)
+with open(sys.argv[2], "w") as f:
+    json.dump(doc, f, indent=2)
+    f.write("\n")
+PY
+  echo "    wrote $WL_DIR/url-whitelist.json"
+else
+  echo "    keeping existing $WL_DIR/url-whitelist.json"
+fi
+
+# ── 4. pinned community packages ───────────────────────────────────────────
+PI_BIN="$HERE/node_modules/.bin/pi"
+if [ ! -x "$PI_BIN" ]; then
+  echo "ERROR: pi binary not found at $PI_BIN after npm install." >&2
+  exit 1
+fi
+export PI_CODING_AGENT_DIR="$AGENT_DIR"
+for spec in "${PACKAGES[@]}"; do
+  echo "==> pi install $spec"
+  "$PI_BIN" install "$spec" || { echo "ERROR: failed to install $spec" >&2; exit 1; }
+done
+
+# ── 5. launcher + optional quadlet ─────────────────────────────────────────
+chmod +x "$HERE/launch/start-pi-harness.sh" "$HERE/install.sh"
+echo "==> launcher executable: launch/start-pi-harness.sh"
+
+if [ "$WANT_SEARXNG" = "1" ]; then
+  QUADLET_DST="$CFG_HOME/containers/systemd/pi-harness-searxng.container"
+  SEARXNG_CFG_DIR="$CFG_HOME/pi-harness/searxng"
+  mkdir -p "$SEARXNG_CFG_DIR"
+  if [ ! -f "$SEARXNG_CFG_DIR/settings.yml" ]; then
+    echo "WARNING: $SEARXNG_CFG_DIR/settings.yml is missing — copy a SearXNG settings.yml" >&2
+    echo "         (JSON format enabled, secret_key set, limiter off for loopback) before" >&2
+    echo "         starting the quadlet, or SearXNG will not serve JSON results." >&2
+  fi
+  install -D -m 644 "$HERE/launch/pi-harness-searxng.container" "$QUADLET_DST"
+  systemctl --user daemon-reload
+  echo "==> installed quadlet: $QUADLET_DST (session-scoped; the launcher starts/stops it)"
+fi
+
+if [ "$WANT_DESKTOP" = "1" ]; then
+  echo "==> --desktop: Desktop launcher + icon"
+  # Icon into the user icon theme (hicolor scalable) so GTK/KDE resolve `Icon=pi-harness`.
+  install -D -m 644 "$HERE/launch/icons/pi-harness.svg" \
+    "$HOME/.local/share/icons/hicolor/scalable/apps/pi-harness.svg"
+  gtk-update-icon-cache -f -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+  # .desktop entries: the repo template carries the canonical repo path; substitute
+  # the actual checkout root so the entry works wherever the repo lives. Install to
+  # BOTH ~/Desktop (double-clickable) and the application menu (KRunner / app launcher).
+  DESKTOP_SRC="$HERE/launch/pi-harness.desktop"
+  for dst in "$HOME/Desktop/pi-harness.desktop" "$HOME/.local/share/applications/pi-harness.desktop"; do
+    mkdir -p "$(dirname "$dst")"
+    sed "s|/home/fred/Projects/pi-harness|$HERE|g" "$DESKTOP_SRC" > "$dst"
+    chmod 755 "$dst"
+  done
+  # Mark the ~/Desktop copy trusted/launchable (gio is the GNOME mechanism; on KDE the
+  # exec bit usually suffices, but this is harmless and matches little-coder's flow).
+  gio set "$HOME/Desktop/pi-harness.desktop" metadata::trusted true 2>/dev/null || \
+    echo "    WARNING: could not mark ~/Desktop/pi-harness.desktop trusted — right-click it and 'Allow Launching' once." >&2
+  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+  echo "    installed: ~/Desktop/pi-harness.desktop + ~/.local/share/applications/pi-harness.desktop"
+  echo "    icon:      ~/.local/share/icons/hicolor/scalable/apps/pi-harness.svg"
+fi
+
+echo
+echo "==> done. Start a session with:  launch/start-pi-harness.sh"
+echo "    (set LLAMACPP_API_KEY or ~/.config/strata/key for the strata provider)"

@@ -1,0 +1,15 @@
+{
+  "_comment": [
+    "pi-hermes-memory config for the pi-harness LOCAL profile (single-slot",
+    "strata/llama.cpp server). Background review (every 10 turns / 15 tool",
+    "calls) and correction detection each spawn a child pi request on the",
+    "SESSION model — on a one-slot server those requests queue behind (or",
+    "ahead of) the user's turn, so both are disabled here. The explicit",
+    "memory tools (memory_add/search/replace/remove, session_search,",
+    "skill_manage) stay active. FRONTIER profile: set reviewEnabled and",
+    "correctionDetection back to true and optionally point",
+    "llmModelOverride at a stronger model. See reports/phase2 report §profiles."
+  ],
+  "reviewEnabled": false,
+  "correctionDetection": false
+}

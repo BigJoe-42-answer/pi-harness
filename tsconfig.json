@@ -1,0 +1,21 @@
+{
+  // Typecheck-only config (noEmit). The repo runs on Node's native type-stripping;
+  // tsc just verifies types. Mirrors little-coder's tsconfig, scoped to the
+  // harness-owned code (extensions/ + test/). spike/ is experimental scratch (and
+  // carries its own node_modules) so it is excluded. module:preserve +
+  // moduleResolution:bundler is the noEmit combo that allows the .ts-extension
+  // imports the code uses.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["extensions/**/*.ts", "test/**/*.ts"],
+  "exclude": ["node_modules", "spike"]
+}
