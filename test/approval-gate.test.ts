@@ -17,8 +17,25 @@ import {
   normalizeUrl,
   extractCommandUrls,
   parseWhitelist,
+  isShellTool,
 } from "../extensions/approval-gate/gate.ts";
 import { isBuiltin, findMissingApps } from "../extensions/approval-gate/missing-app.ts";
+
+// ── isShellTool (gate coverage) ───────────────────────────────────────────
+// Every tool whose input carries a shell `command` must be gated, or the model
+// routes sudo/denied/missing-app/URL commands around the gate by tool choice
+// (§4.1). interactive_shell + bg_run were missing until the 2026-12-18 TUI
+// human test caught an ungated sudo re-route through interactive_shell.
+test("isShellTool covers every shell-executing tool in the stack", () => {
+  for (const name of ["bash", "Bash", "powershell", "ShellSession", "ShellStart", "interactive_shell", "bg_run"]) {
+    assert.equal(isShellTool(name), true, `expected ${name} to be gated`);
+  }
+});
+test("isShellTool does not gate non-shell tools", () => {
+  for (const name of ["fetch_content", "web_search", "read", "edit", "write", "subagent", "agent_browser"]) {
+    assert.equal(isShellTool(name), false, `expected ${name} NOT to be gated as shell`);
+  }
+});
 
 // ── splitCommandChain ─────────────────────────────────────────────────────
 test("splitCommandChain splits on &&, ||, ;, |", () => {

@@ -333,8 +333,22 @@ export function urlRefusalReason(url: string, toolName: string, cause: RefusalCa
   );
 }
 
-/** Shell-executing tool names (shared with the hook's shell branch). */
-const SHELL_TOOL_NAMES = new Set(["bash", "Bash", "powershell", "ShellSession", "ShellStart"]);
+/** Shell-executing tool names (shared with the hook's shell branch).
+ *  Every tool whose input carries a `command` that a shell will execute must be
+ *  listed here, or the model can route sudo/denied/missing-app/URL commands
+ *  around the gate by picking another shell tool (§4.1: alternate interpreters
+ *  for the same effect are the same denial). interactive_shell and bg_run were
+ *  missing until the 2026-12-18 TUI human test caught a sudo re-route through
+ *  interactive_shell running ungated. */
+const SHELL_TOOL_NAMES = new Set([
+  "bash",
+  "Bash",
+  "powershell",
+  "ShellSession",
+  "ShellStart",
+  "interactive_shell",
+  "bg_run",
+]);
 export function isShellTool(toolName: string): boolean {
   return SHELL_TOOL_NAMES.has(toolName);
 }
