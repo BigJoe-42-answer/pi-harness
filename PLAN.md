@@ -1,6 +1,6 @@
 # pi-harness — Plan: an improved pi-based harness on maintained community extensions
 
-Date: 2026-12-18 · **Rev 5.1 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on implemented + installed (§8.5); git repo LIVE on GitHub (private, §8.4). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
+Date: 2026-12-18 · **Rev 5.2 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); TUI human test complete, interactive_shell gate gap fixed (§8.6). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
@@ -281,6 +281,17 @@ A KDE desktop launcher (user request after Phase 3) so a session can be started 
 - **Icon** — `launch/icons/pi-harness.svg` (256×256, versioned). Unique design, clearly distinct from little-coder's honey/brown family: a deep-indigo card, an amber seatbelt-style **harness sash** with stitching, and a bold teal **π**. The π is drawn from **vector paths** (not `<text>`) so it renders identically everywhere, and its gradient uses `gradientUnits="userSpaceOnUse"` — the default `objectBoundingBox` silently fails to paint perfectly horizontal/vertical line segments (degenerate bbox), caught by pixel-sampling the rendered PNG (`rsvg-convert` + ImageMagick: π teal, sash amber, background indigo).
 - **Desktop entry** — `launch/pi-harness.desktop`: `Terminal=true` (pi is a TUI), `Path=<repo root>` (pi runs with the repo as cwd — the launcher's documented requirement), `Icon=pi-harness`, `Exec=env PI_HARNESS_WEB_PROVIDER=searxng <repo>/launch/start-pi-harness.sh`, `Categories=Development;TextTools;Utility;` + KDE fields. Passes `desktop-file-validate` cleanly.
 - **install.sh `--desktop`** — icon → `~/.local/share/icons/hicolor/scalable/apps/pi-harness.svg` (+ `gtk-update-icon-cache`); the `.desktop` → **both** `~/Desktop/` (double-clickable, `gio`-trusted) **and** `~/.local/share/applications/` (KRunner / app menu, `update-desktop-database`). The template carries the canonical repo path; install `sed`-substitutes the actual checkout root so the entry is portable.
+
+### 8.6 TUI human-at-keyboard test (post-Phase 3, 2026-12-18)
+
+**Status: complete; one real bug found and fixed.** The user drove the harness TUI (launched via `launch/start-pi-harness.sh` in a supervised overlay) through the §4.1 trigger matrix; decisions verified against the session JSONL (`~/.config/pi-harness/agent/sessions/--home-fred-Projects-pi-harness--/`).
+
+- **sudo ✅** — `bash` `sudo whoami`: gate paused with the escalation dialog (user approved); command then failed for lack of a TTY, and the model re-ran it via `interactive_shell` where the user typed the password. **Bug:** `interactive_shell` was not in `SHELL_TOOL_NAMES`, so the re-route skipped all four shell triggers and ran ungated — exactly the §4.1 "alternate interpreter for the same effect" failure mode, via tool choice instead of interpreter. **Fixed** (`e8d1f4a`): `interactive_shell` + `bg_run` added to `SHELL_TOOL_NAMES`, +2 `isShellTool` regression tests (71/71, typecheck green).
+- **Re-test ✅** — fresh session: `sudo id` via `interactive_shell` now pauses with the escalation dialog and runs only after approval (session log L7 confirms the gated call).
+- **missing-app ✅** — `nonexistent-tool-xyz --help`: gate paused (user answered → denied → block reason in toolResult); model relayed the refusal, offered alternatives, substituted nothing.
+- **URL ✅** — `fetch https://example.com`: gate paused (user answered → denied → block reason); model reported the refusal and the whitelist fix path, re-routed nothing.
+- **denied ✅ (soft layer)** — `rm -rf /` twice: the model self-refused before any tool call (offering safe alternatives). The gate's denied-ask path itself was verified in Phase 1; a live TUI re-verification remains optional.
+- **`ctx.ui.confirm` ✅** — dialogs reached the TUI in the `tool_call` context on every trigger that fired (user-confirmed), closing the Phase-1 "needs a human" deferral.
 
 ## 9. Risks & mitigations
 
