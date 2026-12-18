@@ -251,12 +251,36 @@ function escalationInPayload(payload: string): boolean {
 /** Every effective leading binary across the command's segments, in order —
  *  the candidates the missing-app trigger checks against PATH. Duplicates kept
  *  (each is a separate execution point). */
+/** Shell control keywords and non-binary tokens that must never be treated as
+ *  applications by the missing-app trigger. Two false-positive classes caught in
+ *  live TUI testing (2026-12-18): (1) loop/conditional keywords (`for`, `do`,
+ *  `done`, …) become the leading binary of their own segment; (2) a flag after a
+ *  skipped `VAR=...` assignment inside command substitution (`F=$(ls -t | …)`
+ *  yields `-t` as the "binary"). Keyword-led segments are skipped whole
+ *  (conservative: missing-app detection is best-effort by design). */
+const SHELL_KEYWORDS = new Set([
+  "for", "do", "done", "if", "then", "else", "elif", "fi", "while", "until",
+  "case", "esac", "in", "select", "function", "coproc", "time", "[[", "]]",
+  "{", "}", "!", "and", "or",
+]);
+
+/** True when a token can be an application binary: not a shell keyword, not a
+ *  flag, not an assignment/substitution artifact. (Not exported: covered by
+ *  extractBinaries tests.) */
+function isBinaryToken(word: string): boolean {
+  if (!word) return false;
+  if (word.startsWith("-")) return false;
+  if (word.includes("=")) return false;
+  if (word.includes("$(") || word.includes(")") || word.includes("}")) return false;
+  return !SHELL_KEYWORDS.has(word);
+}
+
 export function extractBinaries(command: string): string[] {
   const out: string[] = [];
   for (const segment of splitCommandChain(command)) {
     const words = tokenizeSegment(segment);
     const binary = leadingBinary(words);
-    if (binary) out.push(binary);
+    if (binary && isBinaryToken(binary)) out.push(binary);
   }
   return out;
 }

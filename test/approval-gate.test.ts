@@ -37,6 +37,26 @@ test("isShellTool does not gate non-shell tools", () => {
   }
 });
 
+// ── extractBinaries false-positive classes (2026-12-18 TUI test) ──────────
+// The missing-app trigger must never fire on shell control keywords or on flags
+// that follow a skipped VAR=... assignment inside command substitution.
+test("extractBinaries skips shell control keywords", () => {
+  assert.deepEqual(extractBinaries("for g in a b; do echo $g; done"), []);
+  assert.deepEqual(extractBinaries("if true; then ls; fi"), []);
+});
+test("extractBinaries skips flags after skipped assignments (command substitution)", () => {
+  assert.deepEqual(extractBinaries("F=$(ls -t | head -1) && echo ok"), ["head", "echo"]);
+});
+test("findMissingApps sees nothing missing for loop/flag commands", () => {
+  const cmd = "for g in a b; do ls -t; done";
+  assert.deepEqual(findMissingApps(extractBinaries(cmd), "/usr/bin:/bin", "/tmp"), []);
+});
+test("extractBinaries still extracts real binaries and flags absent ones", () => {
+  const bins = extractBinaries("nonexistent-tool-xyz --help");
+  assert.deepEqual(bins, ["nonexistent-tool-xyz"]);
+  assert.equal(findMissingApps(bins, "/usr/bin:/bin", "/tmp").length, 1);
+});
+
 // ── splitCommandChain ─────────────────────────────────────────────────────
 test("splitCommandChain splits on &&, ||, ;, |", () => {
   assert.deepEqual(splitCommandChain("a && b || c; d | e"), ["a", "b", "c", "d", "e"]);

@@ -42,6 +42,8 @@ import {
 } from "./gate.ts";
 import { detectEscalation, extractBinaries, type Escalation } from "./shell.ts";
 import { findMissingApps, missingAppRefusalReason } from "./missing-app.ts";
+import { appendFileSync } from "node:fs";
+import { join } from "node:path";
 
 // ── cc-safety-net library (lazy, resilient) ───────────────────────────────
 // Loaded on first use via dynamic import (the shape proven to resolve under pi's
@@ -69,6 +71,25 @@ async function getCheckCommand() {
 // ── session-scoped approvals ──────────────────────────────────────────────
 // Exact command strings the user approved this session. Never persisted.
 const approvedCommands = new Set<string>();
+
+// ── decision log (detectability) ─────────────────────────────────────────
+// Every trigger event (ask, approval, denial, fail-closed block) is appended as
+// one JSON line, so gate behavior and false positives can be mined after the
+// fact without the user having to report dialogs. Best effort: a log failure
+// must never take the gate down.
+function gateLogPath(): string {
+  if (process.env.PI_HARNESS_GATE_LOG) return process.env.PI_HARNESS_GATE_LOG;
+  const agentDir =
+    process.env.PI_CODING_AGENT_DIR ?? join(process.env.HOME ?? "", ".config", "pi-harness", "agent");
+  return join(agentDir, "approval-gate-decisions.log");
+}
+function logDecision(entry: Record<string, unknown>): void {
+  try {
+    appendFileSync(gateLogPath(), JSON.stringify({ ts: new Date().toISOString(), ...entry }) + "\n");
+  } catch {
+    /* best effort */
+  }
+}
 
 // ── confirm helper (fail closed without a UI) ─────────────────────────────
 /** Ask the user. Returns true only when a real UI confirmed; false when denied,
@@ -111,6 +132,7 @@ export default function (pi: ExtensionAPI) {
             `Blocked by cc-safety-net (${result.ruleId})`,
             `This command was flagged as unsafe:\n\n${command}\n\nReason: ${result.reason}\n\nRun it anyway for this session?`,
           );
+          logDecision({ trigger: "denied", tool: toolName, command, ruleId: result.ruleId, decision: ok ? "approved" : "denied-or-blocked" });
           if (!ok) return { block: true, reason: deniedRefusalReason(command, result) };
           approvedCommands.add(command);
         }
@@ -126,6 +148,7 @@ export default function (pi: ExtensionAPI) {
             `Run it with sudo/root for this session? (You can also run it yourself — recommended: ` +
             `LOG=$(mktemp); sudo <cmd> 2>&1 | tee "$LOG" so the result can be verified from the log.)`,
         );
+        logDecision({ trigger: "sudo", tool: toolName, command, binary: esc.binary, decision: ok ? "approved" : "denied-or-blocked" });
         if (!ok) return { block: true, reason: sudoRefusalReason(esc, command) };
         approvedCommands.add(command);
       }
@@ -140,6 +163,7 @@ export default function (pi: ExtensionAPI) {
           `This command needs an application that does not appear to be installed:\n\n${command}\n\n` +
             `Missing: ${names}\n\nProceed anyway (it will likely fail), or tell the user to install it?`,
         );
+        logDecision({ trigger: "missing-app", tool: toolName, command, missing: names, decision: ok ? "approved" : "denied-or-blocked" });
         if (!ok) return { block: true, reason: missingAppRefusalReason(names, command) };
         approvedCommands.add(command);
       }
@@ -188,6 +212,7 @@ async function gateUrls(
 
     const noUI = !ctx || ctx.hasUI === false || typeof ctx?.ui?.confirm !== "function";
     if (mode === "block" || noUI) {
+      logDecision({ trigger: "url", tool: toolName, url, mode: mode === "block" ? "block" : "no-ui", decision: "blocked" });
       return { block: true, reason: urlRefusalReason(url, toolName, mode === "block" ? "block" : "no-ui") };
     }
 
@@ -198,6 +223,7 @@ async function gateUrls(
       `${shown}\nHost: ${safeHost(url)}\n\nAllow access to ${safeHost(url)}? ` +
         `(approved hosts stay allowed for this session; add them permanently to ${state.path})`,
     );
+    logDecision({ trigger: "url", tool: toolName, url, mode: "ask", decision: confirmed ? "approved" : "denied-or-blocked" });
     if (!confirmed) return { block: true, reason: urlRefusalReason(url, toolName, "ask") };
     rememberHost(url);
   }
@@ -217,6 +243,7 @@ function safeHost(url: string): string {
 function deniedRefusalReason(command: string, result: { reason: string; ruleId: string }): string {
   return (
     `approval-policy (§4.1 denied): this command was refused by the safety net (rule: ${result.ruleId}).\n` +
+    `Command: ${command}\n` +
     `Reason: ${result.reason}\n\n` +
     `Do NOT retry it, and do NOT reach for another interpreter (python3 -c, node -e, env bash -c, find -exec) ` +
     `or another tool to get the same effect — that defeats a limit the user set on purpose and wastes your ` +
