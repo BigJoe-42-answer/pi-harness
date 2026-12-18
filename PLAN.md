@@ -1,6 +1,6 @@
 # pi-harness — Plan: an improved pi-based harness on maintained community extensions
 
-Date: 2026-12-18 · **Rev 5 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on implemented + installed (§8.5). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
+Date: 2026-12-18 · **Rev 5.1 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on implemented + installed (§8.5); git repo LIVE on GitHub (private, §8.4). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
@@ -10,7 +10,7 @@ Date: 2026-12-18 · **Rev 5 — Status: Phase 0–3 COMPLETE & verified; Desktop
 
 | Thing | Value |
 |---|---|
-| Repo root | `/home/fred/Projects/pi-harness` (private, never published) |
+| Repo root | `/home/fred/Projects/pi-harness` (private, never published) · remote `git@github.com:BigJoe-42-answer/pi-harness.git`, branch `main` |
 | pi binary | `./node_modules/.bin/pi` (pinned devDep `@earendil-works/pi-coding-agent@1.10.0`) |
 | Agent dir | `~/.config/pi-harness/agent` (`PI_CODING_AGENT_DIR`) — settings.json (3 pkg pins), models.json (strata), web-search.json, approval-policy.json, npm/node_modules |
 | URL whitelist | `~/.config/pi-harness/url-whitelist.json` (approval-gate reads it; env override `PI_HARNESS_URL_WHITELIST`) |
@@ -263,12 +263,14 @@ pi-harness/                      # private repo, never published
 
 - **Typecheck ✅** — `tsconfig.json` (typecheck-only, `noEmit`, strict, TS **7.1.2**) over `extensions/` + `test/` (excludes `spike/`). `npm run typecheck` → exit 0; one strict fix (non-null assertion on the optional `harness.model_profiles` in a test).
 - **vitest ✅** — all 4 test files migrated (`node:test` → `vitest` import; `node:assert` kept, bodies untouched). `npm test` = `vitest run` → **69/69, ~100 ms**. `node --test` retired (vitest is the single runner). `typescript@7.1.2` + `vitest@5.1.2` exact-pinned devDeps (`--ignore-scripts`).
-- **CI ✅** — `.github/workflows/ci.yml` (checkout → setup-node 22 → `npm ci --ignore-scripts` → typecheck → test) + `npmscan.yml` (commit-pinned `NPMscan/npmscan-action@…#v1.4.1`, warn mode). **No git repo yet**, so these are definitions; `scripts/ci.sh` runs the identical gates locally + a **lockfile-integrity guard** (**206/206** entries carry `resolved`+`integrity`) → **green**.
+- **CI ✅** — `.github/workflows/ci.yml` (checkout → setup-node 22 → `npm ci --ignore-scripts` → typecheck → test) + `npmscan.yml` (commit-pinned `NPMscan/npmscan-action@…#v1.4.1`, warn mode). **Repo went live 2026-12-18** (private `BigJoe-42-answer/pi-harness`, initial commit `a108e17`, 61 files), so the workflows are now activated; `scripts/ci.sh` runs the identical gates locally + a **lockfile-integrity guard** (**206/206** entries carry `resolved`+`integrity`) → **green**.
 - **Exact-pin policy ✅** — `docs/PINNING.md`: exact pins (kept in sync across `settings.json.example` + `install.sh`), bump-only-after-changelog, `--ignore-scripts` everywhere, source-review-before-first-install, npmscan, runtime backstops, bump checklist.
 - **README ✅** — `README.md` (what it is/isn't, principles, quick start, architecture, 46-tool surface + dump command, profiles, testing/CI, layout, docs).
 - **Benchmark reproduction ⚠️ deferred (honest)** — baselines recorded (`docs/benchmark-reproduction.md`): Aider Polyglot **78.67%** (qwen3.6-35b-a3b) / 45.6% (qwen3.5-9b); Terminal-Bench-Core v0.1.1 **40.0%** (80 tasks). Full run **not performed** — verified blockers: **no Docker** (TB), **no `~/Documents/polyglot-benchmark` corpus** (aider), single-slot strata, and little-coder's `rpc_client.py` hardcoded to its own repo (wrong pi bin / tool names / agent dir / AGENTS.md). **No delta fabricated** — strata's qwen4-ud-q6 vs the baseline qwen3.6-ud-q4, plus pi 1.10 vs 0.68.1, would confound the comparison. Prerequisites documented for a future run.
 
-**Deferred (stated):** git init + remote to activate the GitHub workflows (user decision; `ci.sh` covers the gates locally); benchmark reproduction (environmental blockers above); no eslint (out of scope); TUI approve/deny needs a human; frontier battery blocked on creds; cold-start ~17.7k tokens (1.8× guideline) unchanged — a future trimming candidate.
+**Resolved post-Phase-3 (2026-12-18):** git init + remote — private repo `BigJoe-42-answer/pi-harness` created, initial commit `a108e17` pushed to `main`; `.gitignore` excludes `node_modules/`, `spike/agent/auth.json`, `spike/agent/sessions/`; secret scan clean; `scripts/ci.sh` re-verified green before the commit. Remaining: confirm the first GitHub Actions run (ci.yml + npmscan.yml) went green.
+
+**Deferred (stated):** benchmark reproduction (environmental blockers above); no eslint (out of scope); TUI approve/deny needs a human; frontier battery blocked on creds; cold-start ~17.7k tokens (1.8× guideline) unchanged — a future trimming candidate.
 
 ### 8.5 Desktop launcher add-on (post-Phase 3, 2026-12-18)
 
