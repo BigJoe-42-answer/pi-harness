@@ -9,10 +9,10 @@ It is *not* a pi fork. pi stays unmodified (no patching — see PLAN.md §5.4);
 pi-harness is an explicit, exact-pinned composition of community packages, a
 command-safety gate, per-model profiles, and a reproducible install.
 
-> **Status:** Phase 0 (spike), Phase 1 (MVP), and Phase 2 (full stack) are
-> complete and verified. Phase 3 (hardening) is in progress. The live harness
+> **Status:** Phases 0–3 are complete and verified, and the §11 code-quality
+> remediation (8 work packages, 25 findings) is implemented. The live harness
 > loads **46 tools with no conflicts** on pi 1.10.0 / Node 26 / the strata local
-> model, with **104/104 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
+> model, with **109/109 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
 > [`reports/`](reports/).
 
 ## Design principles
@@ -144,16 +144,17 @@ Keys are **prefixes**, not globs. Full split + rationale:
 ## Testing & CI
 
 ```sh
-npm test               # vitest run (104 tests)
+npm test               # vitest run (109 tests)
 npm run typecheck      # tsc --noEmit (TS 7) over extensions/ + test/
 bash scripts/ci.sh     # local CI: typecheck + tests + lockfile integrity guard
 ```
 
-`.github/workflows/ci.yml` (typecheck + tests on push/PR) and
-`.github/workflows/npmscan.yml` (commit-pinned lockfile supply-chain scan) are the
-GitHub CI definitions; `scripts/ci.sh` runs the identical gates locally until a
-git remote exists. Tests use vitest with plain `node:assert` (migrated from
-`node --test` in Phase 3).
+`.github/workflows/ci.yml` (typecheck + tests on push to main / PR) and
+`.github/workflows/npmscan.yml` (commit-pinned lockfile supply-chain scan,
+PR-triggered on lockfile changes) are the GitHub CI definitions — the repo is
+**live on GitHub** (private), so CI runs on every push. `scripts/ci.sh` runs the
+identical gates locally plus a lockfile-integrity guard. Tests use vitest with
+plain `node:assert` (migrated from `node --test` in Phase 3).
 
 ## Layout
 
@@ -163,6 +164,8 @@ pi-harness/
 ├── settings/            # *.example configs + PROFILES.md (materialised to agent dir)
 ├── skills/              # pi-native skills (research-workflow, benchmark-reproduction)
 ├── launch/              # start-pi-harness.sh + SearXNG quadlet
+├── docs/                # PINNING.md + benchmark-reproduction.md
+├── .github/workflows/   # ci.yml + npmscan.yml (GitHub CI)
 ├── scripts/ci.sh        # local CI
 ├── test/                # vitest suite
 ├── spike/               # Phase-0/2 experimental artifacts + evidence (bake-off)
