@@ -13,6 +13,7 @@ import {
   detectEscalation,
   extractBinaries,
   extractSubstitutions,
+  extractDefinedNames,
   stripHeredocBodies,
 } from "../extensions/approval-gate/shell.ts";
 import {
@@ -484,6 +485,53 @@ test("hook: missing-app — no UI fails closed", async () => {
     const handler = makeGateHandler();
     const res = await handler({ toolName: "bash", input: { command: "nonexistent-tool-ccc --help" } }, { hasUI: false, cwd: "/tmp" });
     assert.equal(res?.block, true);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
+});
+
+// ── missing-app: function/alias/subshell/variable false positives ─────────
+// 2026-12-18 user report: the missing-app gate was catching function calls.
+// A function/alias the command itself defines is resolvable at runtime; a
+// subshell `(` or a `$`-expansion is not a literal binary at all.
+test("extractDefinedNames: POSIX function, function keyword, alias", () => {
+  assert.deepEqual([...extractDefinedNames("myfunc() { echo hi; }")], ["myfunc"]);
+  assert.deepEqual([...extractDefinedNames("function myfunc { echo hi; }")], ["myfunc"]);
+  assert.deepEqual([...extractDefinedNames("function myfunc() { echo hi; }")], ["myfunc"]);
+  assert.deepEqual([...extractDefinedNames("alias ll='ls -la'")], ["ll"]);
+  assert.deepEqual([...extractDefinedNames("ls -la && git status")], []);
+});
+test("extractBinaries: subshell grouping and variable expansion are not binaries", () => {
+  assert.deepEqual(extractBinaries("(cd /tmp && ls)"), []);
+  assert.deepEqual(extractBinaries("FOO=bar\n$FOO"), []);
+});
+test("missing-app: a function defined + called in the same command is not flagged", () => {
+  const cmd = "myfunc() { echo hi; }\nmyfunc";
+  const defined = extractDefinedNames(cmd);
+  const candidates = extractBinaries(cmd).filter((b) => !defined.has(b));
+  assert.deepEqual(findMissingApps(candidates, "/usr/bin:/bin", "/tmp"), []);
+});
+test("missing-app: a real missing binary is still flagged after the filter", () => {
+  const cmd = "myfunc() { echo hi; }\ndefinitely-not-real-xyz";
+  const defined = extractDefinedNames(cmd);
+  const candidates = extractBinaries(cmd).filter((b) => !defined.has(b));
+  const missing = findMissingApps(candidates, "/usr/bin:/bin", "/tmp");
+  assert.ok(missing.some((m) => m.binary === "definitely-not-real-xyz"));
+});
+test("hook: function defined + called does not block; a real missing binary does (no UI)", async () => {
+  setCheckCommandLoaderForTests(async () => ({ checkCommand: () => ({ kind: "allow" }) }));
+  try {
+    const handler = makeGateHandler();
+    const r1 = await handler(
+      { toolName: "bash", input: { command: "myfunc() { echo hi; }\nmyfunc" } },
+      { hasUI: false, cwd: "/tmp" },
+    );
+    assert.equal(r1, undefined, "a command-defined function must not trip the missing-app gate");
+    const r2 = await handler(
+      { toolName: "bash", input: { command: "definitely-not-real-xyz --help" } },
+      { hasUI: false, cwd: "/tmp" },
+    );
+    assert.equal(r2?.block, true, "a real missing binary still fails closed");
   } finally {
     setCheckCommandLoaderForTests(null);
   }

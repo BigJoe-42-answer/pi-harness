@@ -428,9 +428,43 @@ function isBinaryToken(word: string): boolean {
   // caught live 2026-12-18 when a `# comment` line in a multi-line command was
   // parsed as a missing binary and tripped the missing-app trigger.
   if (word.startsWith("#")) return false;
+  // A leading `(` is a subshell/grouping operator (`(cd /tmp && ls)` yields the
+  // token `(cd`), and a leading `$` is a variable/parameter expansion (`$FOO`
+  // used as a command). Neither is a literal application name — both were
+  // false-positive "missing app" candidates (2026-12-18 user report).
+  if (word.startsWith("(") || word.startsWith("$")) return false;
   if (word.includes("=")) return false;
   if (word.includes("$(") || word.includes(")") || word.includes("}")) return false;
   return !SHELL_KEYWORDS.has(word);
+}
+
+/** Names the command itself defines as shell functions or aliases — these are
+ *  resolvable at runtime and must NOT be treated as missing applications.
+ *  Catches the 2026-12-18 user report: a function defined and called in the same
+ *  command (`myfunc() { … }; myfunc`) had its CALL flagged as a missing app.
+ *  Best-effort by design (conservative: a name we fail to see as defined only
+ *  means we might flag it, and the gate asks the user rather than guessing).
+ *
+ *  Recognised forms:
+ *    name() { … }   /  name() ( … )     — POSIX function definition
+ *    function name { … }  /  function name() { … }
+ *    alias name=…                              — alias definition
+ *  Exported for testing. */
+export function extractDefinedNames(command: string): Set<string> {
+  const names = new Set<string>();
+  const collect = (re: RegExp): void => {
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(command)) !== null) names.add(m[1]);
+  };
+  // name() followed by { or ( — a definition, not a call (a call is not followed
+  // by an opening brace/paren). The leading class anchors the name at a word
+  // boundary (start, whitespace, or a chain/brace operator).
+  collect(/(?:^|[\s;|&({])([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*[{(]/g);
+  // function name … (the optional ! is bash's `function !name` form)
+  collect(/(?:^|[\s;|&])function\s+!?([A-Za-z_][A-Za-z0-9_]*)/g);
+  // alias name=…
+  collect(/(?:^|[\s;|&])alias\s+([A-Za-z_][A-Za-z0-9_]*)\s*=/g);
+  return names;
 }
 
 export function extractBinaries(command: string): string[] {

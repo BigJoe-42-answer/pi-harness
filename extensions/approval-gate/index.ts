@@ -41,7 +41,7 @@ import {
   isShellTool,
   type WhitelistState,
 } from "./gate.ts";
-import { detectEscalation, extractBinaries, type Escalation } from "./shell.ts";
+import { detectEscalation, extractBinaries, extractDefinedNames, type Escalation } from "./shell.ts";
 import { findMissingApps, missingAppRefusalReason, missingAppUserInstallRefusalReason } from "./missing-app.ts";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
@@ -236,7 +236,12 @@ export default function (pi: ExtensionAPI) {
       //     (proceed anyway) vs "user install" (block; the user installs it and
       //     retries). 2026-12-18 user feedback: a yes/no dialog whose message
       //     named two options did not make sense.
-      const missing = findMissingApps(extractBinaries(command), process.env.PATH ?? "", cwd);
+      //     Names the command itself defines as functions/aliases are resolvable
+      //     at runtime and are excluded (2026-12-18 user report: a function
+      //     defined + called in the same command had its call flagged).
+      const defined = extractDefinedNames(command);
+      const candidates = extractBinaries(command).filter((b) => !defined.has(b));
+      const missing = findMissingApps(candidates, process.env.PATH ?? "", cwd);
       if (missing.length > 0 && !approvedCommands.has(command)) {
         const names = missing.map((m) => m.binary).join(", ");
         const workAround = `Work around — proceed anyway (it will likely fail)`;

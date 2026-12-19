@@ -366,12 +366,13 @@ Scope: `extensions/`, `install.sh`, `launch/`, `settings/`, CI, tests. Verified 
 
 ### Found & fixed during remediation (live TUI, 2026-12-18)
 
-Two issues surfaced while the user was driving the TUI mid-remediation (commit `0ef3d07`):
+Three issues surfaced while the user was driving the TUI mid-remediation (findings 23–24 at commit `0ef3d07`; finding 25 from a later user report):
 
 | # | Finding | Fix |
 |---|---|---|
 | 23 | **Missing-app dialog was a yes/no whose message named two options** ("Proceed anyway … or tell the user to install it?") — the UI could not express the choice the text described. | The trigger now uses `ctx.ui.select` with a real two-option choice: **"Work around — proceed anyway"** vs **"Stop — I'll install it myself, then retry"**. Cancel / no-UI still fails closed. A new `missingAppUserInstallRefusalReason` tells the model to name the install command and **wait** on the user-install path (no substitution, no workaround). |
 | 24 | **A leading `#` (shell comment / shebang) was parsed as a missing binary** and tripped the missing-app trigger — caught when a `# comment` line inside a multi-line command was blocked. | `extractBinaries` now skips comment segments on the **raw** first word (`leadingBinary` would reduce `#!/bin/bash` to the basename `bash` and lose the `#`). |
+| 25 | **The missing-app gate caught function calls** (2026-12-18 user report, confirmed by probe): a function/alias the command itself defines (`myfunc() { … }; myfunc`, `alias ll=…; ll`, `function myfunc { … }`) had its *call* flagged as a missing app; a subshell grouping `(cd …)` yielded the token `(cd`; a variable used as a command (`$FOO`) yielded `$foo`. | New `extractDefinedNames(command)` scans for `name(){`/`name()(`, `function name`, and `alias name=` definitions; the hook filters those names out of the missing-app candidates. `isBinaryToken` now also rejects tokens starting with `(` (subshell/grouping) or `$` (variable/parameter expansion). A real missing binary is still flagged and still fails closed. |
 
 ### Medium/low-severity notes
 
