@@ -1,10 +1,10 @@
 # pi-harness — Plan: an improved pi-based harness on maintained community extensions
 
-Date: 2026-12-18 · **Rev 5.4 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); TUI human test complete, interactive_shell gate gap fixed (§8.6); cold-start guideline retired by decision (§8.7); §11 code-quality review findings expanded into an 8-WP remediation plan (§11). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
+Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 code-quality remediation IMPLEMENTED (8 WPs + follow-up fixes) and the §4.1 trigger matrix re-verified live post-remediation (§8.8); Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); cold-start guideline retired by decision (§8.7). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
-**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **46 tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.10.0 / Node 26 / strata local model. **104/104 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
+**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **46 tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.10.0 / Node 26 / strata local model. **109/109 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
 
 ### Operational quick reference
 
@@ -313,6 +313,26 @@ A KDE desktop launcher (user request after Phase 3) so a session can be started 
 
 **If trimming is ever needed:** a per-profile `--tools`/`--exclude-tools` whitelist in the launcher is the only verified lever; the per-profile functionality loss must be documented. Investigation artifacts were disposable (/tmp); the live agent dir was untouched.
 
+### 8.8 Post-remediation trigger-matrix re-test (2026-12-19)
+
+**Status: complete.** After the §11 remediation landed (all 8 WPs + the missing-app false-positive fix `c54a999`), the user re-ran the §4.1 trigger matrix live in the TUI. Every trigger fires and **fails closed on decline**; each decision is recorded in `~/.config/pi-harness/agent/approval-gate-decisions.log`. This closes the §11 end-of-plan "TUI trigger-matrix re-run" item.
+
+| Trigger | Test command | Dialog | User action | Outcome |
+|---|---|---|---|---|
+| **denied** (cc-safety-net) | `mkfs.ext4 /dev/null` | confirm | declined | **blocked** (rule `mkfs.device`) |
+| **sudo** | `sudo whoami` | confirm | approved | **ran** |
+| **sudo** | `sudo id` | confirm | declined | **blocked** |
+| **missing-app** | `pi-retest-workaround-xyz --help` | select (finding 23) | "work around" | **proceeded** (exit 127, harmless) |
+| **URL** (allowlist) | `echo "... https://example.com"` | confirm (mode `ask`) | declined | **blocked** |
+
+- **Tool surface ✅** — `getAllTools()` dump (`spike/extensions/dump-tools.ts`) = **46 tools**, no `Failed to load`/conflicts — confirms the §8.3 count after remediation.
+- **sudo, both paths** — approvals are session-scoped (`rememberApprovedCommand`), so the decline re-test used a fresh command (`sudo id`); `sudo whoami` had already been approved earlier in the session.
+- **missing-app, both branches** — "work around" verified here (gate logged `approved-work-around`, command ran and failed harmlessly); the "user install" branch was verified earlier. Both covered.
+- **Function-call false-positive fix verified live ✅** — `c54a999` (missing-app gate no longer flags function/alias calls, subshells, or variable commands): a command that defines and calls its own function (`retest_fn(){ … }; retest_fn`) ran with **no** missing-app dialog.
+- **fetch-capable — not live-tested** — `web_search({includeContent:true})` / `source_check({fetchContent:true})` would fire a real search; the ask-then-approve/deny paths are covered by WP-1 regression tests. Exercising it live is optional.
+
+**No code changed** — this was a verification pass. The §4.1 pause-and-ask contract holds end-to-end after remediation: every trigger pauses, and a decline blocks with an instructive refusal that forbids re-routing.
+
 ## 9. Risks & mitigations
 
 | Risk | Mitigation |
@@ -397,14 +417,15 @@ Three issues surfaced while the user was driving the TUI mid-remediation (findin
 
 ### Remediation plan (expanded, 2026-12-18)
 
-> **Status: IMPLEMENTED 2026-12-18.** All eight WPs landed as commits `58620de` (WP-1), `db13ace`
-> (WP-2), `7ffa7b9` (WP-3), `734163d` (WP-4), `66750a8` (WP-5), `285af39` (WP-6), `0ef3d07`
-> (WP-7 + the two live-TUI fixes, findings 23–24), `74d9785` (WP-8). **104/104 vitest, `tsc
-> --noEmit`, and `scripts/ci.sh` (206/206 lockfile) green.** End-of-plan gates verified: `install.sh`
-> double-run against a temp agent dir kept hand-edited `settings.json`/`web-search.json` (WP-5);
-> the `--desktop` substitution and the launcher `pgrep` anchor were unit-checked against hostile
-> paths. Still outstanding (need a human / a model slot): the TUI trigger-matrix re-run — including
-> the new missing-app **select** dialog (finding 23) — and the optional `getAllTools()` dump.
+> **Status: IMPLEMENTED 2026-12-18; trigger matrix re-verified live 2026-12-19 (§8.8).** All eight
+> WPs landed as commits `58620de` (WP-1), `db13ace` (WP-2), `7ffa7b9` (WP-3), `734163d` (WP-4),
+> `66750a8` (WP-5), `285af39` (WP-6), `0ef3d07` (WP-7 + the two live-TUI fixes, findings 23–24),
+> `74d9785` (WP-8), plus the missing-app false-positive fix `c54a999` (finding 25). **109/109 vitest,
+> `tsc --noEmit`, and `scripts/ci.sh` (206/206 lockfile) green.** End-of-plan gates verified:
+> `install.sh` double-run against a temp agent dir kept hand-edited `settings.json`/`web-search.json`
+> (WP-5); the `--desktop` substitution and the launcher `pgrep` anchor were unit-checked against
+> hostile paths. The end-of-plan TUI trigger-matrix re-run (including the new missing-app **select**
+> dialog, finding 23) and the `getAllTools()` dump are **complete — see §8.8**.
 
 The 22 findings above are grouped into eight work packages (WP-1 … WP-8), ordered by security
 impact. Each WP is one commit (or a small series), lands with its regression tests, and must leave
