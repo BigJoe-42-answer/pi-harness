@@ -7,13 +7,19 @@
 // these from firing on text that merely LOOKS like shell syntax: `grep "a | sudo
 // b" file` must not read as an escalation, and `ls && sudo rm` must.
 //
-// Known, stated limitation: escalation hidden inside an interpreter's inline-code
-// flag (`sh -c "sudo rm"`, `bash -lc 'sudo ...'`) is seen at the TOP-LEVEL
-// segment as the interpreter, not as sudo. cc-safety-net (the command parser
-// approval-gate delegates destructive-command checks to) is the backstop there,
-// and the refusal messages tell the model not to re-route through another
-// interpreter. A best-effort inline-code scan is applied below for the common
-// `sh -c "<escalation>"` shape.
+// Detection breadth (PLAN.md §11 WP-6, finding 10): beyond a segment's leading
+// binary, detectEscalation also sees escalation through `env`/`xargs` wrappers,
+// `find -exec`, `eval`, command substitution (`$(…)`, backticks), shell
+// interpreter `-c` payloads, and code-interpreter (`python3`/`perl`/`ruby`)
+// `-c`/`-e` payloads (whole-word token scan — false positives like
+// `print('sudo')` are acceptable: the gate asks, the user approves).
+//
+// Known, stated limitation: detection is BEST-EFFORT. Exotic re-routes (a
+// script file that calls sudo, an encoded payload, a binary the tokenizer
+// cannot see) can still slip past. cc-safety-net (the command parser approval-
+// gate delegates destructive-command checks to) is the backstop for destructive
+// commands, and the refusal messages tell the model not to re-route through
+// another interpreter.
 
 /** An operator/keyword through which a command chains into the next. */
 const CHAIN_OPERATORS = ["&&", "||", ";", "|", "\n"];
@@ -164,13 +170,28 @@ const ESCALATION_BINARIES = new Set(["sudo", "doas", "pkexec", "su"]);
 /** Interpreters whose inline-code flag (`-c`) can hide an escalation. */
 const INTERPRETERS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish"]);
 
-/** Wrappers that precede the real binary without changing what it is. */
-const COMMAND_WRAPPERS = new Set(["command", "builtin", "nocorrect", "nohup", "time", "nice", "ionice"]);
+/** Code interpreters whose `-c`/`-e` payload can hide an escalation inside code
+ *  (not just a shell command): their payloads get a whole-word token scan
+ *  instead of a command-chain scan (PLAN.md §11 WP-6). */
+const CODE_INTERPRETERS = new Set(["python3", "python", "perl", "ruby"]);
+
+/** An escalation binary as a standalone token inside a code payload. Word
+ *  boundaries keep `subsu…`/`resume` from matching; a bare `sudo`/`doas`/
+ *  `pkexec`/`su` token in quotes or code counts. */
+const ESCALATION_TOKEN_RE = /(^|[^A-Za-z0-9_])(sudo|doas|pkexec|su)([^A-Za-z0-9_]|$)/;
+
+/** Wrappers that precede the real binary without changing what it is. `env` and
+ *  `xargs` added per PLAN.md §11 WP-6: `env sudo …` and `xargs sudo …` are the
+ *  same escalation as bare `sudo …`. */
+const COMMAND_WRAPPERS = new Set(["command", "builtin", "nocorrect", "nohup", "time", "nice", "ionice", "env", "xargs"]);
 
 /** The effective leading binary of a segment: strips leading VAR=value
- *  assignments and wrapper keywords, then takes the basename of the next word. */
+ *  assignments and wrapper keywords, then takes the basename of the next word.
+ *  Flags directly after a wrapper belong to the wrapper (`env -i`, `xargs -0`,
+ *  `nohup -h`) and are skipped so the real binary is still found. */
 function leadingBinary(words: string[]): string | null {
   let i = 0;
+  let sawWrapper = false;
   while (i < words.length) {
     const w = words[i];
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) {
@@ -179,7 +200,12 @@ function leadingBinary(words: string[]): string | null {
     }
     const base = (w.split("/").pop() ?? w).toLowerCase();
     if (COMMAND_WRAPPERS.has(base)) {
+      sawWrapper = true;
       i++;
+      continue;
+    }
+    if (sawWrapper && w.startsWith("-")) {
+      i++; // wrapper's own flag (env -i, xargs -0, nohup -h)
       continue;
     }
     return base;
@@ -196,12 +222,15 @@ export interface Escalation {
   viaInlineCode: boolean;
 }
 
-/** Detect privilege escalation in a command. Returns the first escalation found
- *  (top-level segment, else an interpreter `-c` payload), or null.
+/** Detect privilege escalation in a command. Returns the first escalation found,
+ *  or null.
  *
  *  Quote-aware: `echo "sudo rm"` is NOT an escalation (sudo is inside quotes, not
  *  a segment's leading binary); `ls && sudo rm` and `cat f | sudo tee /etc/x`
- *  ARE. */
+ *  ARE. Detection breadth (PLAN.md §11 WP-6): leading binary, `env`/`xargs`
+ *  wrappers, `find -exec`, `eval`, command substitution (`$(…)`, backticks),
+ *  shell `-c` payloads, and code-interpreter `-c`/`-e` payloads. Best-effort —
+ *  see the file header for the stated limitation. */
 export function detectEscalation(command: string): Escalation | null {
   for (const segment of splitCommandChain(command)) {
     const words = tokenizeSegment(segment);
@@ -210,42 +239,167 @@ export function detectEscalation(command: string): Escalation | null {
     if (binary && ESCALATION_BINARIES.has(binary)) {
       return { binary, segment, viaInlineCode: false };
     }
-    // Best-effort: `sh -c "sudo ..."` / `bash -lc 'sudo ...'`. Find the -c flag
-    // (or -lc/-lc-style bundle ending in c) and scan its argument for an
-    // escalation binary at a segment start.
-    if (binary && INTERPRETERS.has(binary)) {
-      for (let j = 1; j < words.length; j++) {
-        const w = words[j];
-        if (w === "-c" || w === "--command") {
-          const payload = words[j + 1];
-          if (payload && escalationInPayload(payload)) {
-            return { binary, segment, viaInlineCode: true };
+    // `find … -exec sudo …` / `-execdir`: the token after the flag is the
+    // executed binary.
+    if (binary === "find") {
+      for (let j = 1; j < words.length - 1; j++) {
+        if (words[j] === "-exec" || words[j] === "-execdir") {
+          const cand = (words[j + 1].split("/").pop() ?? words[j + 1]).toLowerCase();
+          if (ESCALATION_BINARIES.has(cand)) {
+            return { binary: cand, segment, viaInlineCode: false };
           }
-          break;
         }
-        // bundled short flags like -lc, -xc: the last char being 'c' means -c
-        if (/^-[A-Za-z]*c[A-Za-z]*$/.test(w) && w.length > 1 && w.includes("c")) {
-          const payload = words[j + 1];
-          if (payload && escalationInPayload(payload)) {
-            return { binary, segment, viaInlineCode: true };
-          }
-          break;
-        }
-        if (!w.startsWith("-")) break; // first non-flag word = script file, stop
       }
+    }
+    // `sh -c "sudo ..."` / `bash -lc 'sudo ...'`: scan the -c payload as a
+    // command chain.
+    if (binary && INTERPRETERS.has(binary)) {
+      const payload = inlineCodePayload(words);
+      const esc = payload ? escalationBinaryInPayload(payload) : null;
+      if (esc) return { binary: esc, segment, viaInlineCode: true };
+    }
+    // `python3 -c "os.system('sudo …')"` / `perl -e …`: whole-word token scan.
+    if (binary && CODE_INTERPRETERS.has(binary)) {
+      const payload = inlineCodePayload(words, ["-c", "-e", "--command"]);
+      if (payload && ESCALATION_TOKEN_RE.test(payload)) {
+        const m = ESCALATION_TOKEN_RE.exec(payload);
+        return { binary: m![2], segment, viaInlineCode: true };
+      }
+    }
+    // `eval "sudo …"`: the argument is a command chain.
+    if (binary === "eval") {
+      for (let j = 1; j < words.length; j++) {
+        const esc = escalationBinaryInPayload(words[j]);
+        if (esc) return { binary: esc, segment, viaInlineCode: true };
+      }
+    }
+    // Command substitution: `$(sudo …)` and `` `sudo …` `` payloads.
+    for (const sub of extractSubstitutions(segment)) {
+      const esc = escalationBinaryInPayload(sub);
+      if (esc) return { binary: esc, segment, viaInlineCode: true };
     }
   }
   return null;
 }
 
-/** Scan an interpreter `-c` payload for an escalation at any segment start. */
-function escalationInPayload(payload: string): boolean {
+/** The argument of an interpreter's inline-code flag: `-c`/`--command` (or a
+ *  bundled short flag ending in c, like `-lc`), plus any extra `flags`
+ *  (`-e` for perl/ruby). Returns null when there is no such flag. */
+function inlineCodePayload(words: string[], flags: string[] = ["-c", "--command"]): string | null {
+  for (let j = 1; j < words.length; j++) {
+    const w = words[j];
+    if (flags.includes(w)) return words[j + 1] ?? null;
+    // bundled short flags like -lc, -xc: the last char being 'c' means -c
+    if (/^-[A-Za-z]*c[A-Za-z]*$/.test(w) && w.length > 1 && w.includes("c")) {
+      return words[j + 1] ?? null;
+    }
+    if (!w.startsWith("-")) break; // first non-flag word = script file, stop
+  }
+  return null;
+}
+
+/** Scan an interpreter `-c` payload for an escalation at any segment start.
+ *  Returns the escalation binary found, or null. */
+function escalationBinaryInPayload(payload: string): string | null {
   for (const segment of splitCommandChain(payload)) {
     const words = tokenizeSegment(segment);
     const binary = leadingBinary(words);
-    if (binary && ESCALATION_BINARIES.has(binary)) return true;
+    if (binary && ESCALATION_BINARIES.has(binary)) return binary;
   }
-  return false;
+  return null;
+}
+
+/** Extract command-substitution payloads — `$(…)` (balanced, quote-aware) and
+ *  backtick spans — from a raw segment. Best-effort (PLAN.md §11 WP-6): an
+ *  unbalanced `$(…)` (split across chain segments by an inner unquoted `|`)
+ *  still yields its text, scanned to end-of-segment. */
+export function extractSubstitutions(segment: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < segment.length) {
+    const ch = segment[i];
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      const q = ch;
+      i++;
+      while (i < segment.length && segment[i] !== q) {
+        if (q === '"' && segment[i] === "\\") i++;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (ch === "$" && segment[i + 1] === "(") {
+      let depth = 1;
+      let j = i + 2;
+      let payload = "";
+      let quote: string | null = null;
+      while (j < segment.length) {
+        const c = segment[j];
+        if (quote !== null) {
+          if (quote === '"' && c === "\\") {
+            payload += c + (segment[j + 1] ?? "");
+            j += 2;
+            continue;
+          }
+          payload += c;
+          if (c === quote) quote = null;
+          j++;
+          continue;
+        }
+        if (c === "'" || c === '"') {
+          quote = c;
+          payload += c;
+          j++;
+          continue;
+        }
+        if (c === "\\") {
+          payload += c + (segment[j + 1] ?? "");
+          j += 2;
+          continue;
+        }
+        if (c === "(") {
+          depth++;
+          payload += c;
+          j++;
+          continue;
+        }
+        if (c === ")") {
+          depth--;
+          j++;
+          if (depth === 0) break;
+          payload += c;
+          continue;
+        }
+        payload += c;
+        j++;
+      }
+      if (payload.trim()) out.push(payload);
+      i = j;
+      continue;
+    }
+    if (ch === "`") {
+      let j = i + 1;
+      let payload = "";
+      while (j < segment.length && segment[j] !== "`") {
+        if (segment[j] === "\\") {
+          payload += segment[j + 1] ?? "";
+          j += 2;
+          continue;
+        }
+        payload += segment[j];
+        j++;
+      }
+      if (payload.trim()) out.push(payload);
+      i = j + 1;
+      continue;
+    }
+    i++;
+  }
+  return out;
 }
 
 /** Every effective leading binary across the command's segments, in order —

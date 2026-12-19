@@ -9,6 +9,7 @@ import {
   tokenizeSegment,
   detectEscalation,
   extractBinaries,
+  extractSubstitutions,
   stripHeredocBodies,
 } from "../extensions/approval-gate/shell.ts";
 import {
@@ -355,4 +356,51 @@ test("findMissingApps: a real binary on the real PATH is not missing", () => {
 // ── stripHeredocBodies (helper correctness) ───────────────────────────────
 test("stripHeredocBodies removes the operator and body, keeps the command", () => {
   assert.equal(stripHeredocBodies("cat << 'EOF'\nbody\nEOF"), "cat ");
+});
+
+// ── WP-6: sudo detection breadth (PLAN.md §11 finding 10) ─────────────────
+test("detectEscalation: command substitution $(sudo …) and backticks", () => {
+  const r = detectEscalation("echo $(sudo whoami)");
+  assert.ok(r);
+  assert.equal(r!.binary, "sudo");
+  assert.equal(r!.viaInlineCode, true);
+  assert.ok(detectEscalation("echo `sudo whoami`"));
+});
+test("detectEscalation: env sudo / xargs sudo wrappers", () => {
+  assert.equal(detectEscalation("env sudo cmd")?.binary, "sudo");
+  assert.equal(detectEscalation("xargs sudo cmd")?.binary, "sudo");
+  assert.equal(detectEscalation("xargs -0 sudo cmd")?.binary, "sudo");
+  assert.equal(detectEscalation("env -i sudo cmd")?.binary, "sudo");
+});
+test("detectEscalation: find -exec / -execdir", () => {
+  assert.equal(detectEscalation("find . -exec sudo rm {} \\;")?.binary, "sudo");
+  assert.equal(detectEscalation("find . -execdir su root \\;")?.binary, "su");
+});
+test("detectEscalation: eval with a sudo argument", () => {
+  const r = detectEscalation('eval "sudo rm -rf /"');
+  assert.ok(r);
+  assert.equal(r!.binary, "sudo");
+  assert.equal(r!.viaInlineCode, true);
+});
+test("detectEscalation: code-interpreter payloads (python3/perl/ruby -c/-e)", () => {
+  assert.ok(detectEscalation("python3 -c \"os.system('sudo x')\""));
+  assert.ok(detectEscalation("perl -e \"system('sudo x')\""));
+  assert.ok(detectEscalation("ruby -e \"system('sudo x')\""));
+});
+test("detectEscalation: WP-6 negatives stay negative", () => {
+  assert.equal(detectEscalation("python3 -c \"print('hello')\""), null);
+  assert.equal(detectEscalation("python3 script.py"), null);
+  assert.equal(detectEscalation("grep sudo file.txt"), null);
+  assert.equal(detectEscalation("cat sudo-notes.txt"), null);
+  assert.equal(detectEscalation("echo 'sudo rm -rf /'"), null);
+  assert.equal(detectEscalation("find . -name sudo"), null);
+  assert.equal(detectEscalation("ls && echo done"), null);
+});
+test("extractSubstitutions: balanced $(), backticks, quoted spans", () => {
+  assert.deepEqual(extractSubstitutions("echo $(sudo whoami)"), ["sudo whoami"]);
+  assert.deepEqual(extractSubstitutions("echo `id`"), ["id"]);
+  assert.deepEqual(extractSubstitutions("echo $(a $(b c) d)"), ["a $(b c) d"]);
+  // quoted spans are not substitutions
+  assert.deepEqual(extractSubstitutions('echo "$(not a sub)"'), []);
+  assert.deepEqual(extractSubstitutions("ls -la"), []);
 });
