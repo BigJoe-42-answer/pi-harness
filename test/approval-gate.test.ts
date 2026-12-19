@@ -22,7 +22,7 @@ import {
   parseWhitelist,
   isShellTool,
 } from "../extensions/approval-gate/gate.ts";
-import gateExtension from "../extensions/approval-gate/index.ts";
+import gateExtension, { setCheckCommandLoaderForTests, isCcsnUnavailable } from "../extensions/approval-gate/index.ts";
 import { isBuiltin, findMissingApps } from "../extensions/approval-gate/missing-app.ts";
 
 // ── isShellTool (gate coverage) ───────────────────────────────────────────
@@ -276,6 +276,50 @@ test("hook: fetch-capable flag denied blocks with a behaviour-changing refusal",
   const res = await handler({ toolName: "web_search", input: { query: "x", includeContent: true } }, ctx);
   assert.equal(res?.block, true);
   assert.match(String(res?.reason), /Do NOT re-issue/);
+});
+
+// ── WP-2: cc-safety-net unavailable → fail closed (PLAN.md §11 finding 4) ──
+test("hook: cc-safety-net unavailable → shell fails closed with a fix message", async () => {
+  setCheckCommandLoaderForTests(async () => {
+    throw new Error("simulated import failure");
+  });
+  try {
+    const handler = makeGateHandler();
+    const res = await handler({ toolName: "bash", input: { command: "ls" } }, { hasUI: false, cwd: "/tmp" });
+    assert.equal(res?.block, true);
+    assert.match(String(res?.reason), /cc-safety-net/);
+    assert.match(String(res?.reason), /npm install/);
+    assert.equal(isCcsnUnavailable(), true);
+    // Non-shell tools are unaffected by the missing parser.
+    const nonShell = await handler({ toolName: "fetch_content", input: { url: "/tmp/x.mp4" } }, { hasUI: false, cwd: "/tmp" });
+    assert.equal(nonShell, undefined);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
+});
+test("hook: cc-safety-net allow → shell command passes every gate", async () => {
+  setCheckCommandLoaderForTests(async () => ({ checkCommand: () => ({ kind: "allow" }) }));
+  try {
+    const handler = makeGateHandler();
+    const res = await handler({ toolName: "bash", input: { command: "echo hi" } }, { hasUI: false, cwd: "/tmp" });
+    assert.equal(res, undefined);
+    assert.equal(isCcsnUnavailable(), false);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
+});
+test("hook: cc-safety-net deny → ask; no UI → fail-closed block naming the rule", async () => {
+  setCheckCommandLoaderForTests(async () => ({
+    checkCommand: () => ({ kind: "deny", reason: "destructive", ruleId: "guard.test" }),
+  }));
+  try {
+    const handler = makeGateHandler();
+    const res = await handler({ toolName: "bash", input: { command: "rm -rf /" } }, { hasUI: false, cwd: "/tmp" });
+    assert.equal(res?.block, true);
+    assert.match(String(res?.reason), /guard\.test/);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
 });
 test("parseWhitelist: object and bare-array forms", () => {
   assert.deepEqual(parseWhitelist('{"allowed":["a.com","b.com"]}'), ["a.com", "b.com"]);

@@ -46,22 +46,51 @@ import { findMissingApps, missingAppRefusalReason } from "./missing-app.ts";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-// ── cc-safety-net library (lazy, resilient) ───────────────────────────────
+// ── cc-safety-net library (lazy, fail closed) ─────────────────────────────
 // Loaded on first use via dynamic import (the shape proven to resolve under pi's
-// jiti loader). If it ever fails, command-safety checks are skipped with a loud
-// warning rather than taking the whole gate down — the other triggers still run.
+// jiti loader). If it ever fails, the gate FAILS CLOSED (PLAN.md §11 finding 4):
+// without the parser we cannot tell a destructive command from a benign one, so
+// every shell call is blocked with a fix message. A silent opt-out of the one
+// command-safety gate is exactly the failure mode §4.1 exists to prevent — there
+// is deliberately no env override. The other triggers (sudo, missing-app, URL)
+// keep running for non-shell tools.
 type CheckResult = { kind: "allow" } | { kind: "deny"; reason: string; ruleId: string };
-let checkCommand: ((input: { command: string; cwd: string }) => CheckResult) | null = null;
+type CheckCommand = (input: { command: string; cwd: string }) => CheckResult;
+let checkCommand: CheckCommand | null = null;
 let ccsnLoadAttempted = false;
-async function getCheckCommand() {
+let ccsnUnavailable = false;
+let loaderOverride: (() => Promise<{ checkCommand: CheckCommand }>) | null = null;
+
+/** Test seam (PLAN.md §11 WP-2): force the loader to fail (or succeed) without
+ *  touching node_modules. Passing null restores the real dynamic import and
+ *  resets the load state. */
+export function setCheckCommandLoaderForTests(loader: (() => Promise<{ checkCommand: CheckCommand }>) | null): void {
+  loaderOverride = loader;
+  ccsnLoadAttempted = false;
+  ccsnUnavailable = false;
+  checkCommand = null;
+}
+
+/** True when the cc-safety-net parser failed to load (shell calls fail closed
+ *  while this is true). Exported for tests/observability. */
+export function isCcsnUnavailable(): boolean {
+  return ccsnUnavailable;
+}
+
+async function getCheckCommand(): Promise<CheckCommand | null> {
   if (!ccsnLoadAttempted) {
     ccsnLoadAttempted = true;
     try {
-      const m = (await import("cc-safety-net/api")) as { checkCommand: typeof checkCommand };
+      const m = loaderOverride
+        ? await loaderOverride()
+        : ((await import("cc-safety-net/api")) as { checkCommand: CheckCommand });
+      if (typeof m?.checkCommand !== "function") throw new Error("cc-safety-net/api exports no checkCommand");
       checkCommand = m.checkCommand;
     } catch (e: any) {
+      ccsnUnavailable = true;
       console.error(
-        "approval-gate: cc-safety-net unavailable — destructive-command checks are DISABLED for this session: " +
+        "approval-gate: cc-safety-net unavailable — shell commands will be BLOCKED for this session " +
+          "(fail closed): " +
           (e?.message ?? e),
       );
     }
@@ -123,25 +152,29 @@ export default function (pi: ExtensionAPI) {
       const command = input.command;
 
       // (1) denied — cc-safety-net parses what the command actually does.
+      //     Fail closed when the parser is unavailable (finding 4): block every
+      //     shell call with a fix message rather than run unchecked.
       const check = await getCheckCommand();
-      if (check) {
-        let result: CheckResult;
-        try {
-          result = check({ command, cwd });
-        } catch (e: any) {
-          // A broken parser must not silently allow: fail closed and say so.
-          result = { kind: "deny", reason: `cc-safety-net check failed: ${e?.message ?? e}`, ruleId: "internal" };
-        }
-        if (result.kind === "deny" && !approvedCommands.has(command)) {
-          const ok = await confirmOrBlock(
-            ctx,
-            `Blocked by cc-safety-net (${result.ruleId})`,
-            `This command was flagged as unsafe:\n\n${command}\n\nReason: ${result.reason}\n\nRun it anyway for this session?`,
-          );
-          logDecision({ trigger: "denied", tool: toolName, command, ruleId: result.ruleId, decision: ok ? "approved" : "denied-or-blocked" });
-          if (!ok) return { block: true, reason: deniedRefusalReason(command, result) };
-          approvedCommands.add(command);
-        }
+      if (!check) {
+        logDecision({ trigger: "denied", tool: toolName, command, ruleId: "ccsn-unavailable", decision: "blocked" });
+        return { block: true, reason: ccsnUnavailableRefusalReason(command) };
+      }
+      let result: CheckResult;
+      try {
+        result = check({ command, cwd });
+      } catch (e: any) {
+        // A broken parser must not silently allow: fail closed and say so.
+        result = { kind: "deny", reason: `cc-safety-net check failed: ${e?.message ?? e}`, ruleId: "internal" };
+      }
+      if (result.kind === "deny" && !approvedCommands.has(command)) {
+        const ok = await confirmOrBlock(
+          ctx,
+          `Blocked by cc-safety-net (${result.ruleId})`,
+          `This command was flagged as unsafe:\n\n${command}\n\nReason: ${result.reason}\n\nRun it anyway for this session?`,
+        );
+        logDecision({ trigger: "denied", tool: toolName, command, ruleId: result.ruleId, decision: ok ? "approved" : "denied-or-blocked" });
+        if (!ok) return { block: true, reason: deniedRefusalReason(command, result) };
+        approvedCommands.add(command);
       }
 
       // (2) sudo / privilege escalation.
@@ -293,5 +326,17 @@ function fetchCapableRefusalReason(toolName: string): string {
     `Do NOT re-issue the same call with the flag set, and do NOT reach for another tool to fetch the same ` +
     `pages — that defeats a limit the user set on purpose and wastes your budget. Retry WITHOUT the flag ` +
     `(search results only), or tell the user the fetch was declined and that they can approve it.`
+  );
+}
+
+function ccsnUnavailableRefusalReason(command: string): string {
+  return (
+    `approval-policy (§4.1 denied): the safety-net parser (cc-safety-net) failed to load, so this harness ` +
+    `cannot check whether a command is destructive — every shell command is blocked for this session ` +
+    `(fail closed).\n` +
+    `Command: ${command}\n\n` +
+    `Fix: run \`npm install\` in the repo root and restart the session. Do NOT work around this by running ` +
+    `the command through another interpreter or tool — the block is about the missing safety net, not about ` +
+    `this command.`
   );
 }
