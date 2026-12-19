@@ -12,7 +12,7 @@ command-safety gate, per-model profiles, and a reproducible install.
 > **Status:** Phase 0 (spike), Phase 1 (MVP), and Phase 2 (full stack) are
 > complete and verified. Phase 3 (hardening) is in progress. The live harness
 > loads **46 tools with no conflicts** on pi 1.10.0 / Node 26 / the strata local
-> model, with **69/69 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
+> model, with **104/104 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
 > [`reports/`](reports/).
 
 ## Design principles
@@ -144,7 +144,7 @@ Keys are **prefixes**, not globs. Full split + rationale:
 ## Testing & CI
 
 ```sh
-npm test               # vitest run (69 tests)
+npm test               # vitest run (104 tests)
 npm run typecheck      # tsc --noEmit (TS 7) over extensions/ + test/
 bash scripts/ci.sh     # local CI: typecheck + tests + lockfile integrity guard
 ```

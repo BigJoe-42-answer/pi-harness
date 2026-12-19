@@ -76,9 +76,21 @@ ph_searxng_stop() {
   [ "$PH_SEARXNG_OWNED" = yes ] || return 0
   # Multi-session guard: two windows share one container, and the first one
   # closing must not cut the second off. Match the REAL session process (the pi
-  # binary this launcher spawned); exclude OUR child, which may still be alive
-  # while this trap runs and would otherwise look like "another session".
-  if pgrep -f "pi-harness/node_modules/.bin/pi|pi-harness/node_modules/@earendil-works" 2>/dev/null | grep -vx -- "$PH_CHILD_PID" | grep -q .; then
+  # binary this launcher spawned), anchored to THIS checkout's node_modules so a
+  # different pi-harness checkout — or any process merely carrying a bare
+  # "pi-harness/node_modules" string — does not count (PLAN.md §11 WP-8).
+  #   * $HERE is escaped for ERE so a path with regex metacharacters (&, |, .,
+  #     [ ]) stays literal; the "/node_modules/" suffix keeps a sibling like
+  #     "pi-harness-2" from matching.
+  #   * Both command-line forms are matched: the .bin/pi symlink and the
+  #     resolved @earendil-works package path (the shebang may surface either).
+  #   * OUR child is excluded — it may still be alive while this trap runs and
+  #     would otherwise look like "another session".
+  # Best effort by design (a missed match only means SearXNG is left up a bit
+  # longer; the container is session-scoped and self-healing).
+  local here_re
+  here_re="$(printf '%s' "$HERE" | sed 's/[][\.^$*+?(){}|]/\\&/g')"
+  if pgrep -f "${here_re}/node_modules/(\.bin/pi|@earendil-works)" 2>/dev/null | grep -vx -- "$PH_CHILD_PID" | grep -q .; then
     echo "pi-harness: another session is still running — leaving $PH_SEARXNG_UNIT up." >&2
     return 0
   fi

@@ -58,6 +58,13 @@ inside the agent). Two failure modes justify strict pinning:
   versions. The action version is itself pinned (do not float a security tool).
   `scripts/ci.sh` adds a local lockfile-integrity guard (every entry must carry
   `resolved` + `integrity`) for when no git remote exists.
+- **npmscan runs in warn mode (intentional).** `mode: warn` +
+  `fail-on-error: false`: findings comment on the PR but do not block the merge,
+  matching little-coder's posture — a security scan should inform, not silently
+  gate, while the pin set is small and hand-reviewed. To make it a hard gate, set
+  `fail-on-error: true` in `.github/workflows/npmscan.yml` (PLAN.md §11 finding
+  22). It is `pull_request`-triggered on manifest paths only, so it fires on the
+  first PR touching `package.json`/`package-lock.json`, not on direct pushes.
 
 ## Runtime backstops (defense in depth)
 

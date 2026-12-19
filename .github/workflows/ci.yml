@@ -31,7 +31,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           # Matches package.json#engines.node (>= 22.19.0) — the declared floor.
-          node-version: '22'
+          # Pinned to the floor minor (PLAN.md §11 finding 21): bare '22' can
+          # resolve to an earlier 22.x that is below the declared minimum.
+          node-version: '22.19'
           cache: 'npm'
 
       # --ignore-scripts: supply-chain posture (no lifecycle scripts run).

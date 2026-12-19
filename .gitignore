@@ -1,9 +1,12 @@
 # dependencies (installed via install.sh; lockfile is committed, tree is not)
 node_modules/
 
-# spike artifacts that are reproducible or sensitive
-spike/agent/auth.json
-spike/agent/sessions/
+# spike artifacts that are reproducible or sensitive: scratch agent state and
+# bake-off fixtures/results leave the index (PLAN.md §11 finding 12). The
+# phase-0 report (spike/reports/) and the probe tools (spike/extensions/, e.g.
+# dump-tools.ts referenced by the quick reference) stay tracked.
+spike/agent/
+spike/bakeoff/
 
 # misc
 *.log
