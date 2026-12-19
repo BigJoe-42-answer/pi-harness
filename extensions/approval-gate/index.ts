@@ -30,7 +30,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   getUrlGateMode,
-  extractTargetUrl,
+  extractTargetUrls,
+  isFetchCapableCall,
   extractCommandUrls,
   loadWhitelistIfChanged,
   isUrlAllowed,
@@ -71,6 +72,11 @@ async function getCheckCommand() {
 // ── session-scoped approvals ──────────────────────────────────────────────
 // Exact command strings the user approved this session. Never persisted.
 const approvedCommands = new Set<string>();
+// Tools the user approved for fetch-capable calls this session (a tool whose
+// input carries includeContent/fetchContent fetches result pages whose URLs
+// never appear in the input — PLAN.md §11 finding 2). Keyed by tool name,
+// session-scoped like everything else here.
+const fetchCapableApproved = new Set<string>();
 
 // ── decision log (detectability) ─────────────────────────────────────────
 // Every trigger event (ask, approval, denial, fail-closed block) is appended as
@@ -175,10 +181,27 @@ export default function (pi: ExtensionAPI) {
       return; // shell command cleared every gate
     }
 
-    // ── URL-bearing tool calls (fetch_content, agent_browser, any input.url) ──
-    const direct = extractTargetUrl(toolName, input);
-    if (direct) {
-      return gateUrls([direct], toolName, undefined, ctx, cwd);
+    // ── URL-bearing tool calls (fetch_content, agent_browser, any input.url/urls) ──
+    const direct = extractTargetUrls(input);
+    if (direct.length > 0) {
+      const block = await gateUrls(direct, toolName, undefined, ctx, cwd);
+      if (block) return block;
+    }
+
+    // ── fetch-capable flags: the tool will fetch pages whose URLs never appear
+    // in its input (web_search includeContent, source_check fetchContent). Ask
+    // once per session per tool; approval is session-scoped.
+    if (isFetchCapableCall(input) && !fetchCapableApproved.has(toolName)) {
+      const ok = await confirmOrBlock(
+        ctx,
+        `Fetch-capable call: ${toolName}`,
+        `${toolName} was called with a fetch-content flag (includeContent/fetchContent), so it will ` +
+          `fetch result pages whose URLs are not visible to the URL allowlist.\n\n` +
+          `Allow ${toolName} to fetch result pages for this session?`,
+      );
+      logDecision({ trigger: "fetch-capable", tool: toolName, decision: ok ? "approved" : "denied-or-blocked" });
+      if (!ok) return { block: true, reason: fetchCapableRefusalReason(toolName) };
+      fetchCapableApproved.add(toolName);
     }
 
     return;
@@ -260,5 +283,15 @@ function sudoRefusalReason(esc: Escalation, command: string): string {
     `effect — that defeats a limit the user set on purpose. Tell the user the command was refused pending their ` +
     `approval, hand them the exact command to run themselves (recommended: LOG=$(mktemp); sudo <cmd> 2>&1 | tee ` +
     `"$LOG" so the result can be verified from the log), then continue with the rest of the task.`
+  );
+}
+
+function fetchCapableRefusalReason(toolName: string): string {
+  return (
+    `approval-policy (§4.1 fetch-capable): ${toolName} was called with a fetch-content flag ` +
+    `(includeContent/fetchContent), and the user declined to let it fetch result pages.\n` +
+    `Do NOT re-issue the same call with the flag set, and do NOT reach for another tool to fetch the same ` +
+    `pages — that defeats a limit the user set on purpose and wastes your budget. Retry WITHOUT the flag ` +
+    `(search results only), or tell the user the fetch was declined and that they can approve it.`
   );
 }

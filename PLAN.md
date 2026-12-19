@@ -1,6 +1,6 @@
 # pi-harness — Plan: an improved pi-based harness on maintained community extensions
 
-Date: 2026-12-18 · **Rev 5.3 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); TUI human test complete, interactive_shell gate gap fixed (§8.6); cold-start guideline retired by decision (§8.7). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
+Date: 2026-12-18 · **Rev 5.4 — Status: Phase 0–3 COMPLETE & verified; Desktop-launcher add-on installed (§8.5); git repo LIVE on GitHub (private, §8.4); TUI human test complete, interactive_shell gate gap fixed (§8.6); cold-start guideline retired by decision (§8.7); §11 code-quality review findings expanded into an 8-WP remediation plan (§11). Only optional Phase 4 remains.** · Rev 5 lands the Phase-3 hardening + the Desktop launcher · Basis: research evidence in session (§10) + `reports/` · **A fresh session should start at §0 below, then §8 (roadmap + per-phase results).**
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
@@ -330,3 +330,299 @@ A KDE desktop launcher (user request after Phase 3) so a session can be started 
 
 - `edd5561` suite repos found · `e8e20fa` autoresearch/subagents stats · `e0ed560` narumiruna suite · `e3ae636` ogulcancelik suite · `e5a9a41` luongnv89 suite · `e7bbe47` Pringled suite · `ed00428` pi.dev/packages registry · `ee362ed` awesome-pi categories · `ebdd29e` 14-repo activity table · `ef3a6a2` pi-web-access detail · `ec305f4` tintinweb detail · `ed95db2` cc-safety-net detail · `eea6022` pi-protokoll detail · `e66483f` pi 1.10 native gaps · `ec8cecd` little-coder dormancy · `eb9e80b` pi ctx.ui + question examples · `e580f0e` rpiv-ask-user-question · `e92418e` cc-safety-net tells the agent why · `e0664ee` refusal-must-change-behavior lesson · `eeaf499` subagent child questions
 - **Phase 0 spike (browser bake-off):** `ee8e9bc` pi-agent-browser-native (primary) · `e6b3804` pi-chrome (logged-in Chrome alternate) · `ef81877` betterwright + @onkernel/browser-loop (alternate/excluded) · `e5a7fb2` pi 1.10 no-native-browser + little-coder Playwright two-layer gate
+
+## 11. Code quality & security review (2026-12-18)
+
+Scope: `extensions/`, `install.sh`, `launch/`, `settings/`, CI, tests. Verified green: `tsc --noEmit` exit 0, `vitest` 75/75, lockfile 206/206 entries carry `resolved`+`integrity`. The review below is about gaps, not the green gates.
+
+### High-severity gaps
+
+| # | Finding | Why it matters | Fix |
+|---|---|---|
+| 1 | **URL allowlist bypass via `fetch_content({urls:[...]})`** — `extractTargetUrl` reads only `input.url`; `pi-web-access` declares both `url` and `urls`. | A model can fetch an unlisted host without an ask. | Gate `input.url` **and** `input.urls` (and any `url`-like field) in `extractTargetUrl`/`gateUrls`. |
+| 2 | **URL allowlist bypass via `web_search({includeContent:true})` and `source_check({fetchContent:true})`** — these fetch result pages whose URLs are not in the tool input. | The allowlist is a tool-layer gate; result-page fetches are invisible to it. | Either wire a fetch-level gate in the extension, or document this as a residual gap and add a network-layer boundary (proxy/firewall). At minimum, treat `includeContent`/`fetchContent` as fetch-capable and require an explicit approval. |
+| 3 | **Browser request-level gate is dead code** — `browserRequestAllowed` / `getBrowserGateMode` are exported but never wired; `agent_browser` clicks/redirects bypass the allowlist. | The gate only judges the URL the model names, not destinations reached by clicks/JS/meta redirects. | Wire a request listener (or document the gap explicitly in README/PLAN). |
+| 4 | **`cc-safety-net` load failure is fail-open** — if the dynamic import fails, destructive-command checks are disabled with only `console.error`. | A missing/broken safety net silently allows destructive commands. | Fail closed: block shell commands when `checkCommand` is unavailable, or refuse the session. |
+| 5 | **`benchmark-profiles` overwrites `contextLimit` unconditionally** — after merging `existing` wins, `opts.harness.contextLimit = resolveContextLimit(...)` overwrites it. | Contradicts the documented "existing wins" merge rule. | Only set `contextLimit` when `opts.harness.contextLimit === undefined`, or make the resolved precedence explicit. |
+| 6 | **`install.sh` overwrites `settings.json` and `web-search.json` without `keep`** — `copy_example settings.json.example settings.json` and `copy_example web-search.json.example web-search.json` clobber user edits. | Re-running the installer can silently reset user config. | Use `keep` for both, or document the overwrite as intentional baseline materialisation. |
+| 7 | **`launch/pi-harness-searxng.container` uses floating `searxng:latest`** — the container image is not pinned. | Supply-chain posture pins npm packages but not the container image. | Pin a tag/digest (e.g. `searxng/searxng:2026.12.18` or a digest) and bump only after review. |
+| 8 | **`install.sh` `sed` replacement with unescaped `$HERE`** — `sed "s|/home/fred/Projects/pi-harness|$HERE|g"` can corrupt if the checkout path contains `&` or `|`. | A path with `&` expands to the matched text; `|` breaks the delimiter. | Escape the replacement or use a safer substitution (e.g. `python3`/`awk` with escaped values). |
+| 9 | **`settingsCandidatePaths` default agent dir is `~/.pi/agent`** — `install.sh`/launcher default to `~/.config/pi-harness/agent`. | If `PI_CODING_AGENT_DIR` is unset, `benchmark-profiles` reads the wrong settings file. | Use the same default (`${XDG_CONFIG_HOME:-$HOME/.config}/pi-harness/agent`) or require the env var. |
+| 10 | **`detectEscalation` misses several sudo routes** — command substitution (`$(sudo ...)`), `env sudo`, `xargs sudo`, `find -exec sudo`, `eval "sudo ..."`, and interpreter payloads like `python3 -c "os.system('sudo ...')"`. | The §4.1 sudo trigger is best-effort; a model can re-route. | Broaden detection (or rely on cc-safety-net) and document the limitation; the refusal text already forbids re-routing. |
+| 11 | **`fetch_content` local video paths are blocked by the URL gate** — `/path/to/recording.mp4` is not an http(s) URL, so `normalizeUrl` returns null and the gate asks/blocks. | Legitimate local-file fetches become false positives. | Exempt local paths (or only gate http(s) URLs) in `extractTargetUrl`/`gateUrls`. |
+| 12 | **`spike/` artifacts are tracked in git** — missions, `models-store.json`, `settings.json`, `web-search.json`, bake-off fixtures/results. | Scratch/experimental content in the repo; `spike/agent/auth.json` is ignored but other scratch is not. | Move scratch to an ignored directory or remove from the index. |
+| 13 | **Test-count documentation is stale** — README/PLAN say 69/69; actual `vitest` run is 75/75. | Misleading status. | Update the counts in README/PLAN/reports. |
+| 14 | **Dead/unused exports** — `URL_TOOLS`, `currentWhitelistPatterns`, `clearSessionAllowed`, `sessionAllowedHostList` are exported but unused. | Minor code-quality noise. | Remove or wire them. |
+| 15 | **`isBuiltin` contains `"subsume"`** — likely a typo for `suspend`/`subsume` is not a POSIX builtin. | Minor false-positive risk. | Fix the list. |
+| 16 | **`gateLogPath` is env-controlled** — `PI_HARNESS_GATE_LOG` can point anywhere; `appendFileSync` writes there. | Minor: an attacker-controlled env can redirect the decision log. | Validate the path or keep it under the agent dir. |
+| 17 | **`safeHost` fallback returns raw URL slice** — invalid URLs fall back to `url.slice(0, 80)`, which can include control characters in the UI message. | Minor UI/terminal risk. | Sanitize the fallback. |
+| 18 | **`extractCommandUrls` excludes `$`, `{`, `}`** — URLs with those characters are not captured. | Minor bypass for unusual URLs. | Document or broaden the character class. |
+| 19 | **`loadWhitelistIfChanged` reloads on mtime only** — a content change with the same mtime is not reloaded. | Minor hot-reload gap. | Compare content hash or size as well. |
+| 20 | **`approvedCommands` grows unbounded** — session-scoped set of exact command strings. | Minor memory growth in long sessions. | Cap or clear on session end. |
+| 21 | **`ci.yml` uses `node-version: '22'`** — the declared floor is `>=22.19.0`; `'22'` may resolve to an earlier 22.x. | Minor CI mismatch. | Use `'22.19'` or the exact floor. |
+| 22 | **`npmscan.yml` is warn-mode** — `mode: warn`, `fail-on-error: false`. | Findings comment but do not block. | Intentional; document if a hard gate is wanted. |
+
+### Medium/low-severity notes
+
+- **`approval-gate` is a tool-layer gate, not a network boundary.** Scripts, package-manager traffic, redirect hops, and result-page fetches can bypass it; the code comments state this, but README/PLAN should state it more prominently.
+- **`fetch_content`/`web_search`/`source_check` are fetch-capable tools**; the gate should treat their fetch flags as URL-bearing, not just `input.url`.
+- **`agent_browser` request-level gating is unimplemented**; `browserRequestAllowed` is a library stub.
+- **`cc-safety-net` is a parser, not a sandbox**; the PLAN already says this, but the fail-open load path is the concrete risk.
+- **`install.sh` depends on `python3`** for JSON stripping; a missing `python3` fails the install. Document the dependency.
+- **`launch/start-pi-harness.sh` `pgrep` pattern** can match unrelated processes; the multi-session guard is best-effort.
+- **`settings/models.json.example` hardcodes `http://192.168.40.112:8080/v1`**; documented as machine-specific, but a fresh user must edit it.
+- **`settings/url-whitelist.json.example` includes `*.github.com`**; broad but not attacker-writable. Fine.
+- **`spike/agent/models-store.json` is tracked empty**; harmless but scratch.
+
+### What is solid
+
+- Exact pins in `package.json`, `settings.json.example`, and `install.sh`; `--ignore-scripts` everywhere; lockfile integrity guard (206/206).
+- Fail-closed `confirmOrBlock` without UI; session-scoped approvals; refusal messages that forbid re-routing.
+- `isShellTool` covers `bash`, `Bash`, `powershell`, `ShellSession`, `ShellStart`, `interactive_shell`, `bg_run` (the 2026-12-18 fix).
+- `benchmark-profiles` merge-order regression and temperature split are tested.
+- `width.ts` CJK/emoji truncation is tested; `terminalColumns` safety margin.
+- CI definition is pinned (`actions/checkout@v5`, `setup-node@v5`, `npmscan-action@v1.4.1`).
+
+### Remediation plan (expanded, 2026-12-18)
+
+The 22 findings above are grouped into eight work packages (WP-1 … WP-8), ordered by security
+impact. Each WP is one commit (or a small series), lands with its regression tests, and must leave
+`npm run typecheck` + `npm test` + `scripts/ci.sh` green before the next WP starts. Findings not
+listed in a WP are explicitly dispositioned (documented residual gaps) rather than silently dropped.
+
+**WP-1 — URL-gate coverage: `urls` arrays, fetch-capable flags, local paths, URL charset** (findings 1, 2, 11, 18 — highest security impact)
+
+Changes, all in `extensions/approval-gate/gate.ts` + `index.ts`:
+
+1. **`extractTargetUrl` → `extractTargetUrls` (plural).** Collect every URL a tool input names:
+   - `input.url` (string) — as today;
+   - `input.urls` (array of strings, `fetch_content`) — every element, trimmed, non-empty;
+   - keep the tool-agnostic "any tool with a non-empty string `url`" rule as the fallback.
+   `gateUrls` already takes a list, so the hook change is one call site.
+2. **Fetch-capable flags require an explicit ask.** `web_search({includeContent:true})` and
+   `source_check({fetchContent:true})` fetch result pages whose URLs never appear in the input.
+   Treat the flag as a URL-bearing trigger: when set, the gate asks once per session
+   ("allow this tool to fetch result pages?"), approval recorded in a new session-scoped
+   `fetchCapableApproved: Set<string>` (keyed by tool name); denial blocks with a refusal that
+   names the flag and forbids re-issuing with the flag set. Tools without the flag are unaffected.
+   This is the tool-layer answer; the network-layer boundary (proxy/firewall) stays a documented
+   residual gap (see disposition below).
+3. **Local-path exemption (finding 11).** In `extractTargetUrls`, skip values that are local
+   filesystem paths rather than URLs: absolute (`/…`), `./`, `../`, `~/`-prefixed, or Windows
+   drive paths. Rationale: `fetch_content` on a local video/file is legitimate and the allowlist
+   is an http(s) destination gate; `normalizeUrl` already refuses non-http schemes, so today these
+   become false-positive asks. Non-http *schemes* (`file:`, `data:`, `javascript:`) keep being
+   gated (they are not local paths and not http).
+4. **Broaden `extractCommandUrls` charset (finding 18).** Add `$`, `{`, `}` to the captured
+   character class. Over-capture is the module's stated philosophy ("echoing a URL costs one
+   prompt; missing a fetcher costs the policy"): a URL containing a shell expansion
+   (`https://x/${p}`) will normalize to a non-matching host and simply ask — fail-closed, which is
+   the correct outcome for an expansion the whitelist cannot judge.
+
+Regression tests (`test/approval-gate.test.ts`): `urls` array gating (one unlisted element blocks
+the whole call); `includeContent`/`fetchContent` ask-then-approve and ask-then-deny paths;
+local-path exemption (`/tmp/x.mp4`, `~/rec.mp4`, `./a.mp4` pass; `file:/etc/passwd` still gated);
+`$`/`{`/`}` URL capture.
+
+Acceptance: a `fetch_content({urls:["https://unlisted.example"]})` call blocks/asks in a fresh
+session; `web_search({includeContent:true})` asks once; local video fetch no longer false-positives.
+
+**WP-2 — Fail closed when cc-safety-net is unavailable** (finding 4)
+
+`index.ts::getCheckCommand` currently logs `console.error` and returns null, silently disabling
+the denied-trigger for the whole session. Change to fail closed:
+
+- On import failure, set a module-level `ccsnUnavailable` flag and keep the loud error.
+- In the shell branch, when `checkCommand` is unavailable, **block every shell tool call** with a
+  refusal that states: the safety-net parser failed to load, destructive-command checking is
+  therefore impossible, the session must be fixed (`npm install` in the repo root) and restarted.
+  Log the block via `logDecision({trigger:"denied", ruleId:"ccsn-unavailable", …})`.
+- No env override. A silent opt-out of the one command-safety gate is exactly the failure mode
+  §4.1 exists to prevent; the cost of the strict behavior is one loud, fixable session.
+- The other three triggers (sudo, missing-app, URL) keep running for non-shell tools; only the
+  shell branch is blocked, since the shell is where the parser matters.
+
+Regression tests: inject a failing loader (export a test seam, e.g. `setCheckCommandLoader` or an
+env-forced failure path) and assert the shell call blocks with the instructive reason and that a
+non-shell tool call still passes.
+
+Acceptance: with `cc-safety-net` import forced to fail, `bash` calls block with the fix message;
+`npm test` covers both the blocked and the healthy path.
+
+**WP-3 — Browser request gate: wire or disposition** (finding 3)
+
+`browserRequestAllowed`/`getBrowserGateMode` are exported but never wired; `agent_browser`
+clicks/redirects bypass the allowlist. Plan:
+
+1. Investigate whether `pi-agent-browser-native@0.9.90` / the `agent-browser` CLI expose a
+   request/navigation event hook (check the package source in the agent dir's node_modules).
+2. **If a hook exists:** wire it in `index.ts` — gate main-frame navigations through
+   `browserRequestAllowed(getBrowserGateMode(), url, isNavigation, patterns)`, ask/fail-closed
+   exactly like `gateUrls`, session-approve via `rememberHost`.
+3. **If no hook exists (likely):** keep the library functions (they are the agreed decision point
+   for a future hook), and **document the gap prominently**: README "Security model" section and
+   PLAN §9 risk table get an explicit line — "the URL gate judges URLs the model names; browser
+   clicks, JS redirects, and form submits inside `agent_browser` are NOT gated; treat browser
+   sessions as trusted-navigation contexts or add a network-layer boundary."
+
+Acceptance: either a wired request gate with tests, or a documented residual gap in README + §9.
+No silent middle ground.
+
+**WP-4 — benchmark-profiles correctness** (findings 5, 9)
+
+1. **`contextLimit` overwrite** (`extensions/benchmark-profiles/index.ts`, `before_agent_start`):
+   after the merge, `opts.harness.contextLimit = resolveContextLimit(...)` unconditionally clobbers
+   a value another extension set. Fix: apply the resolved limit **only when
+   `opts.harness.contextLimit === undefined`**, and make the precedence explicit in a code comment
+   and in `settings/PROFILES.md`: *existing (other extensions) → profile `context_limit` → model's
+   registered window → `CONTEXT_FALLBACK`*.
+2. **`settingsCandidatePaths` default** (finding 9): the fallback agent dir is `~/.pi/agent`, but
+   `install.sh` and the launcher use `${XDG_CONFIG_HOME:-$HOME/.config}/pi-harness/agent`. Change
+   the fallback to match (`join(configHome, "pi-harness", "agent")`), so an unset
+   `PI_CODING_AGENT_DIR` reads the same settings file the rest of the harness writes.
+
+Regression tests: existing `contextLimit` survives the hook; undefined gets profile limit;
+neither gets the model window; neither gets `CONTEXT_FALLBACK`. `settingsCandidatePaths({})` returns
+the pi-harness agent dir path.
+
+Acceptance: the merge-order test suite (issue #130 regressions) stays green with the new
+precedence; a fresh env with no `PI_CODING_AGENT_DIR` resolves the harness settings file.
+
+**WP-5 — Installer & container hardening** (findings 6, 7, 8 + python3 dependency note)
+
+1. **`copy_example` clobber (finding 6):** `settings.json` and `web-search.json` are materialised
+   without `keep`, so re-running `install.sh` silently resets user edits. Add `keep` to both (the
+   function already supports it; `models.json`/`approval-policy.json` already use it). Document in
+   the install.sh header and README: *config files are write-once; to re-materialise defaults,
+   delete the file and re-run*. Note the consequence for pin bumps: a new package pin added to
+   `settings.json.example` will NOT reach an existing `settings.json` — the bump checklist in
+   `docs/PINNING.md` gains a step "merge new pins into the live agent-dir settings.json".
+2. **SearXNG image pin (finding 7):** `launch/pi-harness-searxng.container` uses
+   `docker.io/searxng/searxng:latest`. Pin to the current stable tag (verify the actual tag at
+   implementation time — do not guess a date tag), add a comment block with the bump procedure
+   (review changelog → bump tag → `systemctl --user daemon-reload` → restart unit), matching the
+   npm exact-pin policy in `docs/PINNING.md`.
+3. **`sed` substitution (finding 8):** `install.sh:184` does
+   `sed "s|/home/fred/Projects/pi-harness|$HERE|g"` — a checkout path containing `&` or `|`
+   corrupts the `.desktop` files. Replace with a literal substitution via `python3` (already a
+   hard dependency of install.sh): read the template, `str.replace(old, new)` with the canonical
+   path and `$HERE`, write both destinations. No regex, no delimiter hazard.
+4. **python3 dependency:** document in the install.sh header comment and README prerequisites
+   ("install.sh requires python3 for JSON stripping and .desktop substitution").
+
+Acceptance: re-running `./install.sh` twice leaves a hand-edited `settings.json` untouched;
+`--desktop` from a checkout path containing `&` produces valid `.desktop` files
+(`desktop-file-validate` clean); the quadlet references a pinned tag.
+
+**WP-6 — Sudo detection breadth** (finding 10)
+
+`detectEscalation` (shell.ts) only sees escalation binaries at a segment's leading position plus
+interpreter `-c` payloads. Broaden, best-effort, quote-aware:
+
+1. **Wrappers:** treat `env` and `xargs` as pass-through wrappers in `leadingBinary` (like
+   `command`/`nohup`), so `env sudo …` and `xargs sudo …` are caught.
+2. **`find -exec`:** when a segment's binary is `find`, scan the tokens after `-exec`/`-execdir`
+   for an escalation binary.
+3. **Command substitution:** scan `$(…)` and backtick payloads inside each segment with
+   `escalationInPayload` (the existing helper).
+4. **`eval`:** treat `eval` as an interpreter-like wrapper and scan its quoted argument with
+   `escalationInPayload`.
+5. **Interpreter payloads beyond sh:** for `python3`/`perl`/`ruby` `-c` payloads, do a token scan
+   for escalation binaries as whole words (accepting false positives like `grep sudo file` — the
+   gate asks, the user approves; over-capture is the module's philosophy). Keep the existing
+   sh-family `-c` handling unchanged.
+6. **Document the residual limit** in the shell.ts header and PLAN §9: detection is best-effort;
+   cc-safety-net remains the backstop for destructive commands, and refusal texts already forbid
+   re-routing.
+
+Regression tests: `$(sudo x)`, `` `sudo x` ``, `env sudo x`, `xargs sudo x`,
+`find . -exec sudo x ;`, `eval "sudo x"`, `python3 -c "os.system('sudo x')"` all detected;
+negatives stay negative: `echo "sudo rm"`, `grep sudo file`, `cat sudo-notes.txt`.
+
+Acceptance: the §4.1 sudo trigger fires on the re-route shapes above in unit tests; the TUI matrix
+re-run (§8.6 style) still passes for plain `sudo`.
+
+**WP-7 — Gate hygiene** (findings 14, 15, 16, 17, 19, 20)
+
+Small, independent fixes in `gate.ts` / `index.ts` / `missing-app.ts`:
+
+1. **Dead exports (14):** remove `URL_TOOLS`, `currentWhitelistPatterns`, `clearSessionAllowed`,
+   `sessionAllowedHostList` (verified unused outside gate.ts). Keep `rememberHost`/`isSessionAllowed`.
+2. **`subsume` typo (15):** `missing-app.ts` builtin list contains `"subsume"` (not a POSIX
+   builtin); replace with `"suspend"`.
+3. **`gateLogPath` (16):** accept `PI_HARNESS_GATE_LOG` only when it is an absolute path;
+   otherwise warn once and fall back to the agent-dir default. (Relative/attacker-chosen paths
+   could redirect the decision log.)
+4. **`safeHost` fallback (17):** sanitize control characters before the 80-char slice:
+   `url.replace(/[\x00-\x1f\x7f]/g, "?").slice(0, 80)` — terminal-escape safety in dialog text.
+5. **Hot-reload (19):** `loadWhitelistIfChanged` compares mtime only. The whitelist is tiny
+   (<1 KB); compare **content** on every check (read + string compare) instead of mtime, so a
+   same-mtime content edit (editors, `rsync`, container mounts) is picked up. Drop the mtime
+   bookkeeping or keep it as a fast path only if profiling ever demands it.
+6. **`approvedCommands` bound (20):** cap the session-scoped set at 500 entries; on overflow evict
+   the oldest (Set preserves insertion order — delete the first key). Long sessions stay bounded;
+   worst case a user re-approves an old command.
+
+Acceptance: `npm test` green with new tests for 3 (path validation), 4 (control-char stripping),
+5 (content-change reload), 6 (eviction); typecheck green after export removal.
+
+**WP-8 — Repo & CI hygiene** (findings 12, 13, 21, 22 + medium-severity notes)
+
+1. **Spike scratch (12):** `git rm -r --cached spike/agent spike/bakeoff` (keep `spike/reports/`
+   — PLAN references the phase-0 report), add `spike/agent/` and `spike/bakeoff/` to `.gitignore`.
+   The 20 tracked scratch files leave the index; history keeps them (fine for a private repo).
+2. **Test counts (13):** update the *live* counts — README.md ("69/69" → current count after the
+   WP test additions) and PLAN §0. Historical phase sections (§8.3/§8.4) keep their as-of counts;
+   they are records, not status.
+3. **CI node version (21):** `.github/workflows/ci.yml` `node-version: '22'` → `'22.19'` to match
+   the declared `engines.node >= 22.19.0` floor.
+4. **npmscan warn mode (22):** intentional (matches little-coder posture); add one line to
+   `docs/PINNING.md` stating the posture and how to flip `fail-on-error: true` for a hard gate.
+5. **Prominence of the tool-layer limit (medium notes):** README gets a "Security model" section
+   stating plainly: approval-gate is a **tool-layer** gate, not a network boundary — scripts,
+   package-manager traffic, redirect hops, result-page fetches (pre-WP-1), and browser-internal
+   navigation (pre-WP-3) can bypass it; cc-safety-net is a parser, not a sandbox.
+6. **Launcher `pgrep` (medium note):** tighten the multi-session guard pattern in
+   `launch/start-pi-harness.sh` to anchor on the repo path (`$HERE/node_modules/.bin/pi`) instead
+   of a bare `pi-harness/` substring; keep best-effort semantics and document them.
+
+Acceptance: `git ls-files spike/` shows only `spike/reports/`; README/PLAN counts match
+`npx vitest run`; CI workflow pins 22.19; README security-model section exists.
+
+### Dispositioned residual gaps (documented, not fixed)
+
+These are stated limits of a tool-layer gate; each gets an explicit line in README/PLAN §9 rather
+than code:
+
+- **Network-layer boundary absent.** A script making its own HTTP calls, package-manager traffic,
+  and redirect hops (`curl -L`) are invisible to any tool-layer gate. Mitigation path if ever
+  needed: egress proxy/firewall on the host.
+- **Search-provider endpoint not gated.** pi-web-access's SearXNG endpoint lives in
+  `web-search.json`; the gate does not judge it (stated since Phase 1, gate.ts header).
+- **Browser-internal navigation** — see WP-3 disposition.
+- **cc-safety-net is a parser, not a sandbox** (its README says so); pi-sandbox remains the
+  opt-in OS-level backstop for untrusted repos (§9).
+
+### Verification after fixes (expanded)
+
+Per-WP gates (each WP lands only when its own checks pass):
+
+- `npm run typecheck` (tsc --noEmit, strict) and `npm test` (vitest) green after every WP.
+- New regression tests land with their WP: `urls` gating, `includeContent`/`fetchContent` gating,
+  cc-safety-net-unavailable fail-closed, `contextLimit` precedence, `settingsCandidatePaths`
+  default, sudo re-route shapes (WP-6 list), content-hash reload, approvedCommands eviction.
+
+End-of-plan gates (after WP-8):
+
+- `scripts/ci.sh` green, including the lockfile-integrity guard (206/206 entries with
+  `resolved`+`integrity` — re-verify the count if any dependency changed).
+- `./install.sh` run twice in a row: idempotent, hand-edited `settings.json`/`web-search.json`
+  untouched (WP-5), skills re-deployed, no clobber warnings.
+- `--desktop` install from a path containing `&` and `|` produces `desktop-file-validate`-clean
+  entries (WP-5).
+- TUI trigger-matrix re-run (§8.6 procedure, human at keyboard) for the new paths:
+  `fetch_content({urls:[…]})` with one unlisted host → ask/block; `web_search({includeContent:true})`
+  → one ask then proceeds; local video fetch → no false positive; `env sudo id` → escalation dialog.
+- Fresh-session `getAllTools()` dump still shows the full surface with no `Failed to load`/conflicts.
+- Commit each WP separately with a message referencing the finding numbers; push and confirm the
+  GitHub Actions CI run is green before starting the next WP.

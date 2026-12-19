@@ -16,9 +16,13 @@ import {
   matchPattern,
   normalizeUrl,
   extractCommandUrls,
+  extractTargetUrls,
+  isLocalPath,
+  isFetchCapableCall,
   parseWhitelist,
   isShellTool,
 } from "../extensions/approval-gate/gate.ts";
+import gateExtension from "../extensions/approval-gate/index.ts";
 import { isBuiltin, findMissingApps } from "../extensions/approval-gate/missing-app.ts";
 
 // ── isShellTool (gate coverage) ───────────────────────────────────────────
@@ -172,6 +176,106 @@ test("extractCommandUrls: finds URLs, trims trailing punctuation", () => {
   const urls = extractCommandUrls('curl https://example.com/a?b=1&c=2 && wget "https://x.org/p."');
   assert.ok(urls.includes("https://example.com/a?b=1&c=2"));
   assert.ok(urls.some((u) => u === "https://x.org/p"));
+});
+
+// ── WP-1: URL-gate coverage (PLAN.md §11 findings 1, 2, 11, 18) ───────────
+test("extractTargetUrls: single url, urls array, and both", () => {
+  assert.deepEqual(extractTargetUrls({ url: "https://a.com/x" }), ["https://a.com/x"]);
+  assert.deepEqual(extractTargetUrls({ urls: ["https://a.com", "https://b.com"] }), ["https://a.com", "https://b.com"]);
+  assert.deepEqual(
+    extractTargetUrls({ url: "https://a.com", urls: ["https://a.com", "https://b.com"] }),
+    ["https://a.com", "https://b.com"],
+  );
+  assert.deepEqual(extractTargetUrls({}), []);
+  assert.deepEqual(extractTargetUrls({ url: "  " }), []);
+});
+test("extractTargetUrls: local paths exempt, non-http schemes kept (finding 11)", () => {
+  assert.deepEqual(extractTargetUrls({ url: "/tmp/recording.mp4" }), []);
+  assert.deepEqual(extractTargetUrls({ url: "~/rec.mp4" }), []);
+  assert.deepEqual(extractTargetUrls({ url: "./a.mp4" }), []);
+  assert.deepEqual(extractTargetUrls({ url: "../a.mp4" }), []);
+  // file:/data:/javascript: are NOT local paths — the gate still judges them.
+  assert.deepEqual(extractTargetUrls({ url: "file:///etc/passwd" }), ["file:///etc/passwd"]);
+});
+test("isLocalPath: POSIX + Windows forms, not URLs", () => {
+  assert.ok(isLocalPath("/abs/path"));
+  assert.ok(isLocalPath("./rel"));
+  assert.ok(isLocalPath("../up"));
+  assert.ok(isLocalPath("~/home"));
+  assert.ok(isLocalPath("C:\\Users\\x"));
+  assert.equal(isLocalPath("https://x.com"), false);
+  assert.equal(isLocalPath("file:/etc"), false);
+  assert.equal(isLocalPath("javascript:alert(1)"), false);
+});
+test("isFetchCapableCall: includeContent / fetchContent flags (finding 2)", () => {
+  assert.ok(isFetchCapableCall({ includeContent: true }));
+  assert.ok(isFetchCapableCall({ fetchContent: true }));
+  assert.equal(isFetchCapableCall({ includeContent: false }), false);
+  assert.equal(isFetchCapableCall({}), false);
+});
+test("extractCommandUrls: captures $, {, } — expansion URLs fail closed (finding 18)", () => {
+  const urls = extractCommandUrls("curl https://x.com/a${VAR}b");
+  assert.ok(urls.includes("https://x.com/a${VAR}b"));
+  const urls2 = extractCommandUrls("wget https://x.com/{a,b}");
+  assert.ok(urls2.includes("https://x.com/{a,b}"));
+});
+
+// ── WP-1 hook-level: the tool_call gate end-to-end (fake pi, no real UI) ──
+function makeGateHandler() {
+  let handler: ((event: any, ctx: any) => Promise<any>) | undefined;
+  gateExtension({ on: (evt: string, h: any) => {
+    if (evt === "tool_call") handler = h;
+  } } as any);
+  if (!handler) throw new Error("approval-gate did not register a tool_call handler");
+  return handler!;
+}
+test("hook: fetch_content urls array — one unlisted host blocks the whole call (no UI → fail closed)", async () => {
+  const handler = makeGateHandler();
+  const res = await handler(
+    { toolName: "fetch_content", input: { urls: ["https://example.com", "https://definitely-unlisted-xyz.example"] } },
+    { hasUI: false, cwd: "/tmp" },
+  );
+  assert.equal(res?.block, true);
+  assert.match(String(res?.reason), /url allowlist/);
+});
+test("hook: whitelisted-only urls pass without asking", async () => {
+  const handler = makeGateHandler();
+  // 127.0.0.1:8888 is the session-scoped SearXNG, whitelisted by the example config;
+  // whatever the live whitelist says, a LOCAL path must never trigger the gate.
+  const res = await handler(
+    { toolName: "fetch_content", input: { url: "/tmp/recording.mp4" } },
+    { hasUI: false, cwd: "/tmp" },
+  );
+  assert.equal(res, undefined);
+});
+test("hook: web_search includeContent — fail closed without UI (finding 2)", async () => {
+  const handler = makeGateHandler();
+  const res = await handler(
+    { toolName: "web_search", input: { query: "x", includeContent: true } },
+    { hasUI: false, cwd: "/tmp" },
+  );
+  assert.equal(res?.block, true);
+  assert.match(String(res?.reason), /fetch-content flag/);
+});
+test("hook: fetch-capable flag — ask once per session, then pass", async () => {
+  const handler = makeGateHandler();
+  let confirmCalls = 0;
+  const ctx = { hasUI: true, cwd: "/tmp", ui: { confirm: async () => {
+    confirmCalls++;
+    return true;
+  } } };
+  const r1 = await handler({ toolName: "source_check", input: { claim: "x", fetchContent: true } }, ctx);
+  assert.equal(r1, undefined);
+  const r2 = await handler({ toolName: "source_check", input: { claim: "y", fetchContent: true } }, ctx);
+  assert.equal(r2, undefined);
+  assert.equal(confirmCalls, 1, "the fetch-capable ask is once per session per tool");
+});
+test("hook: fetch-capable flag denied blocks with a behaviour-changing refusal", async () => {
+  const handler = makeGateHandler();
+  const ctx = { hasUI: true, cwd: "/tmp", ui: { confirm: async () => false } };
+  const res = await handler({ toolName: "web_search", input: { query: "x", includeContent: true } }, ctx);
+  assert.equal(res?.block, true);
+  assert.match(String(res?.reason), /Do NOT re-issue/);
 });
 test("parseWhitelist: object and bare-array forms", () => {
   assert.deepEqual(parseWhitelist('{"allowed":["a.com","b.com"]}'), ["a.com", "b.com"]);

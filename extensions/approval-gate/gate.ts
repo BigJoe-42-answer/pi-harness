@@ -41,15 +41,43 @@ export const URL_TOOLS: ReadonlySet<string> = new Set([
   "webfetch",
 ]);
 
-/** The URL a tool call targets, or null when the tool carries none.
- *
- *  Tool-agnostic on purpose: any tool whose input has a non-empty string `url`
- *  is treated as naming that URL. Over-capturing costs the user one prompt they
- *  can wave through; missing a fetcher costs the whole policy. */
-export function extractTargetUrl(toolName: string, input: any): string | null {
-  const url = input?.url;
-  if (typeof url !== "string" || url.trim() === "") return null;
-  return url.trim();
+/** True when a value is a local filesystem path rather than a URL. `fetch_content`
+ *  on a local file/video is legitimate and the allowlist is an http(s) destination
+ *  gate, so local paths are exempt (PLAN.md §11 finding 11). Non-http SCHEMES
+ *  (`file:`, `data:`, `javascript:`) are NOT local paths and stay gated. */
+export function isLocalPath(value: string): boolean {
+  if (value.startsWith("/") || value.startsWith("./") || value.startsWith("../") || value.startsWith("~/")) return true;
+  return /^[A-Za-z]:[\\/]/.test(value); // Windows drive path
+}
+
+/** Every URL a tool input names: `input.url` (string) AND `input.urls` (array of
+ *  strings, e.g. fetch_content) — PLAN.md §11 finding 1: gating only `input.url`
+ *  let a model fetch an unlisted host through the `urls` array. Local filesystem
+ *  paths are exempt (isLocalPath); everything else — including non-http schemes —
+ *  is captured so the gate can judge it. Over-capturing costs the user one prompt
+ *  they can wave through; missing a fetcher costs the whole policy. */
+export function extractTargetUrls(input: any): string[] {
+  const out: string[] = [];
+  const push = (v: unknown): void => {
+    if (typeof v !== "string") return;
+    const t = v.trim();
+    if (t === "" || isLocalPath(t)) return;
+    if (!out.includes(t)) out.push(t);
+  };
+  push(input?.url);
+  if (Array.isArray(input?.urls)) for (const u of input.urls) push(u);
+  return out;
+}
+
+/** Flags that make a tool fetch pages whose URLs never appear in its input
+ *  (pi-web-access `web_search` `includeContent`, `source_check` `fetchContent`).
+ *  Tool-agnostic on purpose — any tool with one of these flags set to true is
+ *  treated as fetch-capable, so the gate cannot be dodged by tool-name drift
+ *  (PLAN.md §11 finding 2). The hook asks once per session per tool. */
+const FETCH_CAPABLE_FLAGS = ["includeContent", "fetchContent"] as const;
+
+export function isFetchCapableCall(input: any): boolean {
+  return FETCH_CAPABLE_FLAGS.some((f) => input?.[f] === true);
 }
 
 /** Every http(s) URL named anywhere in a shell command.
@@ -70,9 +98,12 @@ export function extractCommandUrls(command: string): string[] {
   // `&` stays INSIDE the character class: `?a=1&b=2` is the common case, and a
   // glued-on background operator (`curl url&`) still yields the right host, so
   // over-capturing one char in the path costs nothing while excluding `&` cuts
-  // real URLs in half. Structural shell chars (`|`, `;`, spaces, quotes,
-  // redirections) do end a URL.
-  for (const m of command.matchAll(/https?:\/\/[^\s'"`|;<>()${}\\[\]]+/g)) {
+  // real URLs in half. `$`, `{`, `}` are captured too (PLAN.md §11 finding 18):
+  // a URL containing a shell expansion (`https://x/${p}`) normalizes to a
+  // non-matching host and simply asks — fail-closed, the correct outcome for an
+  // expansion the whitelist cannot judge. Structural shell chars (`|`, `;`,
+  // spaces, quotes, redirections) do end a URL.
+  for (const m of command.matchAll(/https?:\/\/[^\s'"`|;<>()\\[\]]+/g)) {
     const cleaned = m[0].replace(/[\\]*[.,;:!?'")\]]+$/, "");
     if (cleaned && !out.includes(cleaned)) out.push(cleaned);
   }
