@@ -364,6 +364,15 @@ Scope: `extensions/`, `install.sh`, `launch/`, `settings/`, CI, tests. Verified 
 | 21 | **`ci.yml` uses `node-version: '22'`** — the declared floor is `>=22.19.0`; `'22'` may resolve to an earlier 22.x. | Minor CI mismatch. | Use `'22.19'` or the exact floor. |
 | 22 | **`npmscan.yml` is warn-mode** — `mode: warn`, `fail-on-error: false`. | Findings comment but do not block. | Intentional; document if a hard gate is wanted. |
 
+### Found & fixed during remediation (live TUI, 2026-12-18)
+
+Two issues surfaced while the user was driving the TUI mid-remediation (commit `0ef3d07`):
+
+| # | Finding | Fix |
+|---|---|---|
+| 23 | **Missing-app dialog was a yes/no whose message named two options** ("Proceed anyway … or tell the user to install it?") — the UI could not express the choice the text described. | The trigger now uses `ctx.ui.select` with a real two-option choice: **"Work around — proceed anyway"** vs **"Stop — I'll install it myself, then retry"**. Cancel / no-UI still fails closed. A new `missingAppUserInstallRefusalReason` tells the model to name the install command and **wait** on the user-install path (no substitution, no workaround). |
+| 24 | **A leading `#` (shell comment / shebang) was parsed as a missing binary** and tripped the missing-app trigger — caught when a `# comment` line inside a multi-line command was blocked. | `extractBinaries` now skips comment segments on the **raw** first word (`leadingBinary` would reduce `#!/bin/bash` to the basename `bash` and lose the `#`). |
+
 ### Medium/low-severity notes
 
 - **`approval-gate` is a tool-layer gate, not a network boundary.** Scripts, package-manager traffic, redirect hops, and result-page fetches can bypass it; the code comments state this, but README/PLAN should state it more prominently.
