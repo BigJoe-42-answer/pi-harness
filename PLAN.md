@@ -396,6 +396,15 @@ Two issues surfaced while the user was driving the TUI mid-remediation (commit `
 
 ### Remediation plan (expanded, 2026-12-18)
 
+> **Status: IMPLEMENTED 2026-12-18.** All eight WPs landed as commits `58620de` (WP-1), `db13ace`
+> (WP-2), `7ffa7b9` (WP-3), `734163d` (WP-4), `66750a8` (WP-5), `285af39` (WP-6), `0ef3d07`
+> (WP-7 + the two live-TUI fixes, findings 23–24), `74d9785` (WP-8). **104/104 vitest, `tsc
+> --noEmit`, and `scripts/ci.sh` (206/206 lockfile) green.** End-of-plan gates verified: `install.sh`
+> double-run against a temp agent dir kept hand-edited `settings.json`/`web-search.json` (WP-5);
+> the `--desktop` substitution and the launcher `pgrep` anchor were unit-checked against hostile
+> paths. Still outstanding (need a human / a model slot): the TUI trigger-matrix re-run — including
+> the new missing-app **select** dialog (finding 23) — and the optional `getAllTools()` dump.
+
 The 22 findings above are grouped into eight work packages (WP-1 … WP-8), ordered by security
 impact. Each WP is one commit (or a small series), lands with its regression tests, and must leave
 `npm run typecheck` + `npm test` + `scripts/ci.sh` green before the next WP starts. Findings not
