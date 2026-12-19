@@ -42,7 +42,7 @@ import {
   type WhitelistState,
 } from "./gate.ts";
 import { detectEscalation, extractBinaries, type Escalation } from "./shell.ts";
-import { findMissingApps, missingAppRefusalReason } from "./missing-app.ts";
+import { findMissingApps, missingAppRefusalReason, missingAppUserInstallRefusalReason } from "./missing-app.ts";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -100,7 +100,18 @@ async function getCheckCommand(): Promise<CheckCommand | null> {
 
 // ── session-scoped approvals ──────────────────────────────────────────────
 // Exact command strings the user approved this session. Never persisted.
+// Bounded (PLAN.md §11 finding 20): a very long session cannot grow this set
+// without limit; the oldest approval is evicted (worst case: the user
+// re-approves an old command).
+const APPROVED_COMMANDS_CAP = 500;
 const approvedCommands = new Set<string>();
+function rememberApprovedCommand(command: string): void {
+  if (approvedCommands.size >= APPROVED_COMMANDS_CAP) {
+    const oldest = approvedCommands.values().next().value;
+    if (oldest !== undefined) approvedCommands.delete(oldest);
+  }
+  approvedCommands.add(command);
+}
 // Tools the user approved for fetch-capable calls this session (a tool whose
 // input carries includeContent/fetchContent fetches result pages whose URLs
 // never appear in the input — PLAN.md §11 finding 2). Keyed by tool name,
@@ -112,8 +123,18 @@ const fetchCapableApproved = new Set<string>();
 // one JSON line, so gate behavior and false positives can be mined after the
 // fact without the user having to report dialogs. Best effort: a log failure
 // must never take the gate down.
+let gateLogWarned = false;
 function gateLogPath(): string {
-  if (process.env.PI_HARNESS_GATE_LOG) return process.env.PI_HARNESS_GATE_LOG;
+  const env = process.env.PI_HARNESS_GATE_LOG?.trim();
+  if (env) {
+    // Absolute paths only (PLAN.md §11 finding 16): a relative or otherwise
+    // attacker-chosen path could redirect the decision log.
+    if (env.startsWith("/")) return env;
+    if (!gateLogWarned) {
+      gateLogWarned = true;
+      console.error("approval-gate: PI_HARNESS_GATE_LOG must be an absolute path — using the agent-dir default");
+    }
+  }
   const agentDir =
     process.env.PI_CODING_AGENT_DIR ?? join(process.env.HOME ?? "", ".config", "pi-harness", "agent");
   return join(agentDir, "approval-gate-decisions.log");
@@ -136,6 +157,24 @@ async function confirmOrBlock(ctx: any, title: string, message: string): Promise
     return !!(await ctx.ui.confirm(title, message));
   } catch {
     return false; // stale ctx (session replaced/reloaded) or UI error → fail closed
+  }
+}
+
+// ── select helper (fail closed without a UI) ─────────────────────────────
+/** Ask the user to CHOOSE among options via ctx.ui.select — for triggers where
+ *  the decision is a real choice between outcomes, not a yes/no (the missing-app
+ *  trigger: "work around" vs "user install", 2026-12-18 user feedback). Returns
+ *  the chosen option string, or null when there is no UI (subagent/headless),
+ *  the dialog was cancelled, or ctx is stale/throwing — the caller fails closed
+ *  on null. */
+async function selectOrBlock(ctx: any, title: string, options: string[]): Promise<string | null> {
+  try {
+    if (!ctx || ctx.hasUI === false) return null;
+    if (typeof ctx?.ui?.select !== "function") return null;
+    const choice = await ctx.ui.select(title, options);
+    return choice ?? null;
+  } catch {
+    return null; // stale ctx or UI error → fail closed
   }
 }
 
@@ -174,7 +213,7 @@ export default function (pi: ExtensionAPI) {
         );
         logDecision({ trigger: "denied", tool: toolName, command, ruleId: result.ruleId, decision: ok ? "approved" : "denied-or-blocked" });
         if (!ok) return { block: true, reason: deniedRefusalReason(command, result) };
-        approvedCommands.add(command);
+        rememberApprovedCommand(command);
       }
 
       // (2) sudo / privilege escalation.
@@ -189,22 +228,34 @@ export default function (pi: ExtensionAPI) {
         );
         logDecision({ trigger: "sudo", tool: toolName, command, binary: esc.binary, decision: ok ? "approved" : "denied-or-blocked" });
         if (!ok) return { block: true, reason: sudoRefusalReason(esc, command) };
-        approvedCommands.add(command);
+        rememberApprovedCommand(command);
       }
 
-      // (3) missing application.
+      // (3) missing application. The decision is a real CHOICE between two
+      //     outcomes (not a yes/no), so it uses ctx.ui.select: "work around"
+      //     (proceed anyway) vs "user install" (block; the user installs it and
+      //     retries). 2026-12-18 user feedback: a yes/no dialog whose message
+      //     named two options did not make sense.
       const missing = findMissingApps(extractBinaries(command), process.env.PATH ?? "", cwd);
       if (missing.length > 0 && !approvedCommands.has(command)) {
         const names = missing.map((m) => m.binary).join(", ");
-        const ok = await confirmOrBlock(
-          ctx,
-          `Missing application: ${names}`,
-          `This command needs an application that does not appear to be installed:\n\n${command}\n\n` +
-            `Missing: ${names}\n\nProceed anyway (it will likely fail), or tell the user to install it?`,
-        );
-        logDecision({ trigger: "missing-app", tool: toolName, command, missing: names, decision: ok ? "approved" : "denied-or-blocked" });
-        if (!ok) return { block: true, reason: missingAppRefusalReason(names, command) };
-        approvedCommands.add(command);
+        const workAround = `Work around — proceed anyway (it will likely fail)`;
+        const userInstall = `Stop — I'll install ${names} myself, then retry`;
+        const title =
+          `Missing application: ${names}\n\n${command}\n\n` +
+          `This command needs an application that is not installed. What should happen?`;
+        const choice = await selectOrBlock(ctx, title, [workAround, userInstall]);
+        if (choice === workAround) {
+          logDecision({ trigger: "missing-app", tool: toolName, command, missing: names, decision: "approved-work-around" });
+          rememberApprovedCommand(command);
+        } else if (choice === userInstall) {
+          logDecision({ trigger: "missing-app", tool: toolName, command, missing: names, decision: "user-install" });
+          return { block: true, reason: missingAppUserInstallRefusalReason(names, command) };
+        } else {
+          // cancelled, or no UI to ask in → fail closed
+          logDecision({ trigger: "missing-app", tool: toolName, command, missing: names, decision: "denied-or-blocked" });
+          return { block: true, reason: missingAppRefusalReason(names, command) };
+        }
       }
 
       // (4) URLs named inside the command.
@@ -290,7 +341,10 @@ function safeHost(url: string): string {
   try {
     return new URL(url).host;
   } catch {
-    return url.slice(0, 80);
+    // Sanitize control characters before the slice (PLAN.md §11 finding 17):
+    // the fallback lands in a dialog message, and terminal escapes in it are
+    // not acceptable.
+    return url.replace(/[\x00-\x1f\x7f]/g, "?").slice(0, 80);
   }
 }
 

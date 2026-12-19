@@ -10,7 +10,7 @@
 // only fires for a non-builtin binary that is absent from every PATH directory.
 
 import { accessSync, constants, statSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 /** Common POSIX shell builtins: provided by the shell, not files on PATH. A
  *  command starting with one of these is never "missing an application". Incomplete
@@ -19,11 +19,11 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 const SHELL_BUILTINS = new Set([
   "cd", "echo", "printf", "export", "set", "unset", "alias", "unalias", "source",
   ".", "test", "[", "true", "false", "return", "exit", "break", "continue",
-  "local", "readonly", "shift", "eval", "exec", "trap", "wait", "subsume",
+  "local", "readonly", "shift", "eval", "exec", "trap", "wait",
   "declare", "typeset", "getopts", "let", "mapfile", "readarray", "read",
   "history", "fc", "jobs", "bg", "fg", "kill", "pwd", "umask", "ulimit",
   "times", "dirs", "pushd", "popd", "bind", "complete", "compgen", "builtin",
-  "command", "caller", "disown", "hash", "suspend", "type", "whence", "compgen",
+  "command", "caller", "disown", "hash", "suspend", "type", "whence",
 ]);
 
 export function isBuiltin(binary: string): boolean {
@@ -80,7 +80,9 @@ export function findMissingApps(
 }
 
 /** Refusal text for a missing application (§4.1): name what is missing, offer the
- *  user the install decision, forbid silent substitution. */
+ *  user the install decision, forbid silent substitution. Used when the call is
+ *  blocked WITHOUT an explicit user decision (dialog cancelled, or no UI to ask
+ *  in — fail closed). */
 export function missingAppRefusalReason(binary: string, command: string): string {
   return (
     `approval-policy (§4.1 missing-app): "${binary}" does not appear to be available on this system, ` +
@@ -90,5 +92,19 @@ export function missingAppRefusalReason(binary: string, command: string): string
     `name the exact install command if you know it (e.g. the package manager for this distro), offer any ` +
     `alternative that accomplishes the same result, and ask them to confirm before proceeding. ` +
     `Then continue with the rest of the task that does not need the missing application.`
+  );
+}
+
+/** Refusal text for the explicit "user will install it" decision: the user chose
+ *  to install the application themselves, so the model must NOT substitute or
+ *  work around — it names the install command and waits for confirmation. */
+export function missingAppUserInstallRefusalReason(binary: string, command: string): string {
+  return (
+    `approval-policy (§4.1 missing-app): "${binary}" is not installed, and the user chose to install it ` +
+    `themselves, so the command was blocked: ${command}\n` +
+    `Do NOT substitute a different tool and do NOT re-route through another interpreter to get the same ` +
+    `effect. Tell the user the exact install command for "${binary}" (e.g. via their package manager), ` +
+    `then WAIT for them to confirm it is installed before retrying this command. Meanwhile, continue with ` +
+    `the rest of the task that does not need the missing application.`
   );
 }

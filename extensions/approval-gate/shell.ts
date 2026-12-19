@@ -424,6 +424,10 @@ const SHELL_KEYWORDS = new Set([
 function isBinaryToken(word: string): boolean {
   if (!word) return false;
   if (word.startsWith("-")) return false;
+  // A leading `#` is a shell comment (or a shebang), never an application —
+  // caught live 2026-12-18 when a `# comment` line in a multi-line command was
+  // parsed as a missing binary and tripped the missing-app trigger.
+  if (word.startsWith("#")) return false;
   if (word.includes("=")) return false;
   if (word.includes("$(") || word.includes(")") || word.includes("}")) return false;
   return !SHELL_KEYWORDS.has(word);
@@ -433,6 +437,13 @@ export function extractBinaries(command: string): string[] {
   const out: string[] = [];
   for (const segment of splitCommandChain(command)) {
     const words = tokenizeSegment(segment);
+    if (words.length === 0) continue;
+    // A segment whose first word starts with `#` is a shell comment or a
+    // shebang (`#!/bin/bash`) — never an application. Checked on the RAW first
+    // word, because leadingBinary would reduce `#!/bin/bash` to the basename
+    // `bash` and lose the `#`. Caught live 2026-12-18: a `# comment` line in a
+    // multi-line command tripped the missing-app trigger.
+    if (words[0].startsWith("#")) continue;
     const binary = leadingBinary(words);
     if (binary && isBinaryToken(binary)) out.push(binary);
   }

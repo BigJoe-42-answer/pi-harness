@@ -24,22 +24,9 @@
 // Non-matching URLs are not silently blocked: the gate asks the user (or, with
 // no UI / in `block` mode, fails closed).
 
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-
-/** Tools whose input carries a directly-requested URL. Kept as a hint set; the
- *  hook ALSO gates any tool that names a `url` string so the gate cannot be
- *  dodged by tool-name drift (the little-coder browser-fallback lesson). */
-export const URL_TOOLS: ReadonlySet<string> = new Set([
-  "fetch_content",
-  "source_check",
-  "get_search_content",
-  "agent_browser",
-  "browser_navigate",
-  "navigate",
-  "webfetch",
-]);
 
 /** True when a value is a local filesystem path rather than a URL. `fetch_content`
  *  on a local file/video is legitimate and the allowlist is an http(s) destination
@@ -218,24 +205,25 @@ export interface WhitelistState {
   patterns: string[];
   /** Human-readable load problem, surfaced to the user rather than crashing. */
   loadError: string | null;
-  /** File mtime at parse time, so the next check has something to compare
-   *  AGAINST (comparing the same path twice is always equal — the bug this
-   *  field's shape exists to avoid). -1 when the file does not exist. */
-  mtimeMs: number;
+  /** The file content at parse time, so the next check can compare AGAINST it
+   *  (content, not mtime — PLAN.md §11 finding 19: editors, rsync, and
+   *  container mounts can rewrite a file with the same mtime). "" when the
+   *  file does not exist or could not be read. */
+  raw: string;
 }
 
 export function loadWhitelist(path: string): WhitelistState {
-  let mtimeMs = -1;
+  let raw: string;
   try {
-    mtimeMs = statSync(path).mtimeMs;
+    raw = readFileSync(path, "utf8");
   } catch {
-    return { path, patterns: [], loadError: `whitelist file not found: ${path}`, mtimeMs: -1 };
+    return { path, patterns: [], loadError: `whitelist file not found: ${path}`, raw: "" };
   }
   try {
-    const patterns = parseWhitelist(readFileSync(path, "utf8"));
-    return { path, patterns, loadError: null, mtimeMs };
+    const patterns = parseWhitelist(raw);
+    return { path, patterns, loadError: null, raw };
   } catch (e: any) {
-    return { path, patterns: [], loadError: `whitelist unreadable (${e?.message ?? e})`, mtimeMs };
+    return { path, patterns: [], loadError: `whitelist unreadable (${e?.message ?? e})`, raw };
   }
 }
 
@@ -243,27 +231,14 @@ export function loadWhitelistIfChanged(current: WhitelistState | null): Whitelis
   const path = whitelistPath();
   if (current && current.path === path && current.loadError === null) {
     try {
-      if (statSync(path).mtimeMs === current.mtimeMs) return current;
+      // Content comparison, not mtime (PLAN.md §11 finding 19). The whitelist
+      // is tiny (<1 KB), so reading it on every check is cheap.
+      if (readFileSync(path, "utf8") === current.raw) return current;
     } catch {
       // fall through to a reload, which will set loadError
     }
   }
   return loadWhitelist(path);
-}
-
-/** The gate's cached view of the whitelist for callers that are not the
- *  tool_call hook (a browser request listener, say). Same ONE file and same
- *  mtime-based hot-reload, so a mid-session edit reaches every consumer at the
- *  same moment. Returns [] (fail closed) when missing/unreadable. */
-let cachedState: WhitelistState | null = null;
-
-export function currentWhitelistState(): WhitelistState {
-  cachedState = loadWhitelistIfChanged(cachedState);
-  return cachedState;
-}
-
-export function currentWhitelistPatterns(): string[] {
-  return currentWhitelistState().patterns;
 }
 
 export type UrlGateMode = "ask" | "block" | "off";
@@ -328,15 +303,6 @@ export function rememberHost(rawUrl: string): void {
 export function isSessionAllowed(rawUrl: string): boolean {
   const norm = normalizeUrl(rawUrl);
   return !!norm && sessionAllowedHosts.has(norm.host);
-}
-
-export function clearSessionAllowed(): void {
-  sessionAllowedHosts.clear();
-}
-
-/** Hosts the user approved this session — for display/audit only. */
-export function sessionAllowedHostList(): string[] {
-  return [...sessionAllowedHosts];
 }
 
 /** Refusal text for a URL the user denied, or that could not be asked about. */

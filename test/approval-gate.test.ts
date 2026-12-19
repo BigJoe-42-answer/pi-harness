@@ -3,6 +3,9 @@
 // (Node's native type-stripping loads the .ts modules directly.)
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, statSync, utimesSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
   splitCommandChain,
@@ -22,6 +25,7 @@ import {
   isFetchCapableCall,
   parseWhitelist,
   isShellTool,
+  loadWhitelistIfChanged,
 } from "../extensions/approval-gate/gate.ts";
 import gateExtension, { setCheckCommandLoaderForTests, isCcsnUnavailable } from "../extensions/approval-gate/index.ts";
 import { isBuiltin, findMissingApps } from "../extensions/approval-gate/missing-app.ts";
@@ -403,4 +407,84 @@ test("extractSubstitutions: balanced $(), backticks, quoted spans", () => {
   // quoted spans are not substitutions
   assert.deepEqual(extractSubstitutions('echo "$(not a sub)"'), []);
   assert.deepEqual(extractSubstitutions("ls -la"), []);
+});
+
+// ── WP-7: gate hygiene (PLAN.md §11 findings 15, 19) ──────────────────────
+test("isBuiltin: suspend is a builtin, subsume is not (finding 15)", () => {
+  assert.ok(isBuiltin("suspend"));
+  assert.equal(isBuiltin("subsume"), false);
+});
+test("loadWhitelistIfChanged: content change with same mtime reloads (finding 19)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ph-wp7-"));
+  const wl = join(dir, "url-whitelist.json");
+  writeFileSync(wl, JSON.stringify({ allowed: ["a.com"] }));
+  const prev = process.env.PI_HARNESS_URL_WHITELIST;
+  process.env.PI_HARNESS_URL_WHITELIST = wl;
+  try {
+    let state = loadWhitelistIfChanged(null);
+    assert.deepEqual(state.patterns, ["a.com"]);
+    const mtime = statSync(wl).mtimeMs;
+    writeFileSync(wl, JSON.stringify({ allowed: ["b.com"] }));
+    utimesSync(wl, mtime / 1000, mtime / 1000);
+    state = loadWhitelistIfChanged(state);
+    assert.deepEqual(state.patterns, ["b.com"], "content change must reload even when mtime is unchanged");
+  } finally {
+    if (prev === undefined) delete process.env.PI_HARNESS_URL_WHITELIST;
+    else process.env.PI_HARNESS_URL_WHITELIST = prev;
+  }
+});
+test("loadWhitelistIfChanged: unchanged content returns the same state object", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ph-wp7b-"));
+  const wl = join(dir, "url-whitelist.json");
+  writeFileSync(wl, JSON.stringify({ allowed: ["a.com"] }));
+  const prev = process.env.PI_HARNESS_URL_WHITELIST;
+  process.env.PI_HARNESS_URL_WHITELIST = wl;
+  try {
+    const s1 = loadWhitelistIfChanged(null);
+    const s2 = loadWhitelistIfChanged(s1);
+    assert.equal(s2, s1, "identical content must not trigger a reload");
+  } finally {
+    if (prev === undefined) delete process.env.PI_HARNESS_URL_WHITELIST;
+    else process.env.PI_HARNESS_URL_WHITELIST = prev;
+  }
+});
+
+// ── missing-app UX: a real choice, not a yes/no (2026-12-18 user feedback) ──
+// The dialog must offer "work around" vs "user install" via ctx.ui.select.
+test("extractBinaries: a leading # comment is not a missing binary", () => {
+  assert.deepEqual(extractBinaries("# add the imports\nls -la"), ["ls"]);
+  assert.deepEqual(extractBinaries("#!/bin/bash\necho hi"), ["echo"]);
+});
+test("hook: missing-app — 'work around' proceeds", async () => {
+  setCheckCommandLoaderForTests(async () => ({ checkCommand: () => ({ kind: "allow" }) }));
+  try {
+    const handler = makeGateHandler();
+    const ctx = { hasUI: true, cwd: "/tmp", ui: { select: async (_t: string, options: string[]) => options[0] } };
+    const res = await handler({ toolName: "bash", input: { command: "nonexistent-tool-aaa --help" } }, ctx);
+    assert.equal(res, undefined);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
+});
+test("hook: missing-app — 'user install' blocks with the install refusal", async () => {
+  setCheckCommandLoaderForTests(async () => ({ checkCommand: () => ({ kind: "allow" }) }));
+  try {
+    const handler = makeGateHandler();
+    const ctx = { hasUI: true, cwd: "/tmp", ui: { select: async (_t: string, options: string[]) => options[1] } };
+    const res = await handler({ toolName: "bash", input: { command: "nonexistent-tool-bbb --help" } }, ctx);
+    assert.equal(res?.block, true);
+    assert.match(String(res?.reason), /install it themselves|WAIT for them to confirm/i);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
+});
+test("hook: missing-app — no UI fails closed", async () => {
+  setCheckCommandLoaderForTests(async () => ({ checkCommand: () => ({ kind: "allow" }) }));
+  try {
+    const handler = makeGateHandler();
+    const res = await handler({ toolName: "bash", input: { command: "nonexistent-tool-ccc --help" } }, { hasUI: false, cwd: "/tmp" });
+    assert.equal(res?.block, true);
+  } finally {
+    setCheckCommandLoaderForTests(null);
+  }
 });
