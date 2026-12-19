@@ -104,6 +104,29 @@ The surface spans file ops (`read`/`write`/`edit`/`ls`/`find`/`grep`), shell
 checkpoints, background jobs, `skill_manage`, and `tool_search`. Cold-start is
 ~17.7k prompt tokens (6.8% of strata's 262k window).
 
+## Security model (read this)
+
+The approval-gate is a **tool-layer** gate, not a network boundary. It judges every URL a tool
+names in its input (`url`, `urls[]`), every URL inside a shell command, fetch-capable flags
+(`includeContent`/`fetchContent`), sudo/root escalation, missing applications, and destructive
+commands (via cc-safety-net as a library). It **cannot** see:
+
+- **Browser-internal navigation.** `agent_browser` clicks, JS/meta redirects, and form submits
+  happen inside the Chromium the `agent-browser` CLI drives; neither pi nor the CLI exposes a
+  request-interception hook (verified against pi-agent-browser-native 0.9.90 + agent-browser
+  0.45.1, 2026-12-18). Treat browser sessions as trusted-navigation contexts, or add a
+  network-layer boundary. The decision logic exists (`browserRequestAllowed` in
+  `extensions/approval-gate/gate.ts`) and is ready to wire if a hook ever appears.
+- **Scripts and package-manager traffic.** A script making its own HTTP calls, or `npm install`
+  reaching the registry, never passes through a tool input.
+- **Redirect hops.** `curl -L` follows redirects the gate never judged.
+- **Search-provider endpoints.** pi-web-access's SearXNG endpoint lives in `web-search.json`;
+  the gate does not judge it.
+
+cc-safety-net is a command **parser, not a sandbox** (its README says so explicitly); when it
+fails to load, the gate fails closed and blocks shell commands. For untrusted repos, the
+opt-in OS-level backstop is `pi-sandbox` (PLAN §9).
+
 ## Profiles (local vs frontier)
 
 `benchmark-profiles` reads the `harness` block of `settings.json`:
