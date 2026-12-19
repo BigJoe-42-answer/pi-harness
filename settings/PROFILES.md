@@ -16,7 +16,7 @@ Provider `strata` (llama.cpp, `http://192.168.40.112:8080/v1`), model
 | Memory background review | `pi-hermes-memory` `reviewEnabled:false`, `correctionDetection:false` | Both spawn a child pi request **on the session model**; on a one-slot server those queue behind (or ahead of) the user's turn. Explicit memory tools stay active. |
 | Temperature | **set** (`0.2`) | Local servers accept the `temperature` field; `benchmark-profiles` injects it only for providers in its accept list (`llamacpp`/`ollama`/`lmstudio`/`strata`). 0.2 = conservative coding default (deterministic, not frozen); tunable. |
 | Thinking | pi **native** levels (`Shift+Tab` / `--thinking`) | No profile override; the model is `reasoning:true`. |
-| Context / max_tokens | from the model registry (`models.json`: 262144 / 16384) | `resolveContextLimit` uses the model's registered window when the profile doesn't override. |
+| Context / max_tokens | from the model registry (`models.json`: 262144 / 16384) | `resolveContextLimit` uses the model's registered window when the profile doesn't override. Precedence (PLAN §11 finding 5): existing value set by another extension → profile `context_limit` → model's registered window → 32768 fallback. The hook fills `contextLimit` only when it is still `undefined` — it never overwrites. |
 
 ## Frontier profile — when Anthropic/OpenAI creds exist
 

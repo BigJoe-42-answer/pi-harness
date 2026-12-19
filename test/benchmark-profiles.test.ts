@@ -163,6 +163,58 @@ test("settingsCandidatePaths honours PI_CODING_AGENT_DIR and XDG_CONFIG_HOME", (
   assert.equal(paths[0], join("/custom/agent", "settings.json"));
   assert.equal(paths[1], join("/custom/cfg", "pi-harness", "settings.json"));
 });
+// WP-4 / finding 9: with NO env vars, the default agent dir must be the same
+// location install.sh + the launcher use — not ~/.pi/agent.
+test("settingsCandidatePaths: default agent dir is the harness agent dir (finding 9)", () => {
+  const paths = settingsCandidatePaths({ HOME: "/home/u" } as NodeJS.ProcessEnv);
+  assert.equal(paths[0], join("/home/u", ".config", "pi-harness", "agent", "settings.json"));
+  assert.equal(paths[1], join("/home/u", ".config", "pi-harness", "settings.json"));
+});
+
+// ── WP-4 / finding 5: contextLimit precedence in the before_agent_start hook ──
+// Precedence: existing (another extension) → profile context_limit → the model's
+// registered window → CONTEXT_FALLBACK. The hook must FILL, never overwrite.
+import profilesExtension from "../extensions/benchmark-profiles/index.ts";
+
+test("hook: contextLimit — existing wins, undefined fills from profile, then model window", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ph-wp4-"));
+  writeFileSync(
+    join(dir, "settings.json"),
+    JSON.stringify({ harness: { model_profiles: { "testprov/m1": { context_limit: 12345 } } } }),
+  );
+  const prev = process.env.PI_CODING_AGENT_DIR;
+  process.env.PI_CODING_AGENT_DIR = dir;
+  try {
+    let handler: ((event: any, ctx: any) => Promise<void>) | undefined;
+    profilesExtension({ on: (evt: string, h: any) => {
+      if (evt === "before_agent_start") handler = h;
+    } } as any);
+    if (!handler) throw new Error("benchmark-profiles did not register before_agent_start");
+
+    // (a) existing contextLimit (set by another extension) survives.
+    const ev1: any = { systemPromptOptions: { harness: { contextLimit: 777 } } };
+    await handler(ev1, { model: { provider: "testprov", id: "m1", contextWindow: 999 } });
+    assert.equal(ev1.systemPromptOptions.harness.contextLimit, 777);
+
+    // (b) undefined → the profile's context_limit fills it.
+    const ev2: any = { systemPromptOptions: {} };
+    await handler(ev2, { model: { provider: "testprov", id: "m1", contextWindow: 999 } });
+    assert.equal(ev2.systemPromptOptions.harness.contextLimit, 12345);
+
+    // (c) undefined + no profile limit → the model's registered window.
+    const ev3: any = { systemPromptOptions: {} };
+    await handler(ev3, { model: { provider: "other", id: "m2", contextWindow: 555 } });
+    assert.equal(ev3.systemPromptOptions.harness.contextLimit, 555);
+
+    // (d) undefined + no profile limit + no window → CONTEXT_FALLBACK.
+    const ev4: any = { systemPromptOptions: {} };
+    await handler(ev4, { model: { provider: "other", id: "m3" } });
+    assert.equal(ev4.systemPromptOptions.harness.contextLimit, CONTEXT_FALLBACK);
+  } finally {
+    if (prev === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = prev;
+  }
+});
 
 // ── profile split: the shipped settings.json.example (local vs frontier) ───
 // Pins the Phase-2 profile split AND the issue-#8 prefix-match lesson against

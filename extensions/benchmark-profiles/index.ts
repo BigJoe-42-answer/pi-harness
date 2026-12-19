@@ -79,13 +79,15 @@ export function mergeProfileSettings(
 }
 
 /** Settings files, lowest precedence first. Both honour the env vars the
- *  launcher sets (PI_CODING_AGENT_DIR, XDG_CONFIG_HOME) — hard-coding ~/.pi/agent
- *  would miss anyone who moved the agent dir, which is exactly the audience
- *  trying to override a profile. Exported for testing. */
+ *  launcher sets (PI_CODING_AGENT_DIR, XDG_CONFIG_HOME). The default agent dir
+ *  is `${XDG_CONFIG_HOME:-~/.config}/pi-harness/agent` — the SAME location
+ *  install.sh and the launcher use (PLAN.md §11 finding 9); hard-coding
+ *  ~/.pi/agent would read a settings file the rest of the harness never writes.
+ *  Exported for testing. */
 export function settingsCandidatePaths(env: NodeJS.ProcessEnv = process.env): string[] {
   const home = env.HOME ?? "";
-  const agentDir = env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent");
   const configHome = env.XDG_CONFIG_HOME || join(home, ".config");
+  const agentDir = env.PI_CODING_AGENT_DIR || join(configHome, "pi-harness", "agent");
   return [join(agentDir, "settings.json"), join(configHome, "pi-harness", "settings.json")];
 }
 
@@ -216,9 +218,15 @@ export default function (pi: ExtensionAPI) {
       if (opts.harness[k] === undefined) opts.harness[k] = v;
     }
 
-    // Context budget follows the model's live registered window.
-    const modelWindow = Number((model as any)?.contextWindow);
-    opts.harness.contextLimit = resolveContextLimit(profile.context_limit, modelWindow);
+    // Context budget: fill ONLY when nothing set it yet. Precedence (PLAN.md
+    // §11 finding 5): existing (set by another extension) → profile
+    // context_limit → the model's registered window → CONTEXT_FALLBACK.
+    // Unconditionally overwriting contradicted the documented "existing wins"
+    // merge rule above.
+    if (opts.harness.contextLimit === undefined) {
+      const modelWindow = Number((model as any)?.contextWindow);
+      opts.harness.contextLimit = resolveContextLimit(profile.context_limit, modelWindow);
+    }
 
     resolvedTemperature = opts.harness.temperature;
     temperatureAccepted = providerAcceptsTemperature(model.provider);
