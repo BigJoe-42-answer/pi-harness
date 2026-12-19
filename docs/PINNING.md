@@ -80,7 +80,15 @@ Pinning is prevention; these are detection/response if something still goes wron
 2. Confirm it still fits its capability slot (no second package for the slot).
 3. Update the exact pin in **both** `settings/settings.json.example` and
    `install.sh` `PACKAGES[]` (and `package.json` for dev tooling).
-4. `./install.sh` (re-materialises + reinstalls the pinned set).
+4. `./install.sh` (reinstalls the pinned set). NOTE: agent-dir config files are
+   **write-once** (PLAN.md §11 finding 6) — a new pin added to
+   `settings.json.example` will NOT reach an existing `settings.json`; merge the
+   new `packages[]` entry into the live file by hand (or delete it and re-run
+   the installer to re-materialise defaults).
 5. `npm test` + `npm run typecheck` green; re-run the `getAllTools()` dump to
    confirm the tool surface still loads with **no conflicts**.
 6. If anything regresses, revert the pin and investigate before retrying.
+
+The SearXNG container image is pinned the same way (date-commit tag, never
+`latest`); its bump procedure lives in the header of
+`launch/pi-harness-searxng.container` (PLAN.md §11 finding 7).

@@ -39,10 +39,13 @@ command-safety gate, per-model profiles, and a reproducible install.
 launch/start-pi-harness.sh   # TUI session (owns a session-scoped SearXNG, sets env, execs pi)
 ```
 
-Requirements: **node ≥ 22.19** (pi's floor), a strata API key at
+Requirements: **node ≥ 22.19** (pi's floor) and **python3** (install.sh uses it
+for JSON stripping and `.desktop` substitution), a strata API key at
 `~/.config/strata/key` (mode 600), and optionally a SearXNG instance at
 `127.0.0.1:8888` (the launcher starts/stops a quadlet session-scoped, or reuses
-one). Headless probe (no TUI):
+one). Agent-dir config files are **write-once**: re-running `install.sh` never
+clobbers your edits — delete a file to re-materialise its defaults. Headless
+probe (no TUI):
 
 ```sh
 PI_CODING_AGENT_DIR=~/.config/pi-harness/agent \

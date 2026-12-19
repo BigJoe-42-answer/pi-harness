@@ -17,10 +17,21 @@
 #
 # Bound to 127.0.0.1 ONLY: an open LAN proxy is not what this is for, and the
 # url-gate whitelist entry (127.0.0.1:8888) stays a loopback host.
+#
+# Image pin (PLAN.md §11 finding 7): the supply-chain posture pins npm packages
+# (docs/PINNING.md); the container image is pinned the same way. SearXNG
+# publishes NO plain date tags — only `latest` and date-commit tags — so the
+# pin is the date-commit tag of the last full-day build, with its multi-arch
+# manifest digest recorded for verification:
+#   2026.12.18-d370bd309  sha256:bade17a7edf206091d44fa6230705e3710a99c72c8a050bfa6d9e9c3abbb14a5
+# Bump procedure: check https://hub.docker.com/r/searxng/searxng/tags for a
+# newer date-commit tag → review its changelog (github.com/searxng/searxng
+# releases) → update the tag here → `systemctl --user daemon-reload` → restart
+# the unit. Never float `latest`.
 
 [Container]
 ContainerName=pi-harness-searxng
-Image=docker.io/searxng/searxng:latest
+Image=docker.io/searxng/searxng:2026.12.18-d370bd309
 PublishPort=127.0.0.1:8888:8080
 Volume=%h/.config/pi-harness/searxng/settings.yml:/etc/searxng/settings.yml:ro
 PodmanArgs=--memory=512m --cpus=2

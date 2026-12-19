@@ -5,6 +5,16 @@
 #   ./install.sh --desktop  # + Desktop launcher + icon (~/Desktop + application menu)
 #   ./install.sh --searxng  # + install the session-scoped SearXNG quadlet
 #
+# Requires: node >= 22.19 AND python3 (JSON stripping + .desktop substitution).
+#
+# Config files are WRITE-ONCE: settings.json, web-search.json, models.json,
+# approval-policy.json, protokoll.json, pi-lens.json, hermes-memory-config.json
+# and url-whitelist.json are only materialised when absent, so re-running this
+# installer never clobbers user edits. To re-materialise defaults, delete the
+# file and re-run. Consequence for pin bumps: a new package pin added to
+# settings.json.example will NOT reach an existing settings.json — merge it in
+# by hand (docs/PINNING.md bump checklist, step 4).
+#
 # What it does (PLAN.md §7):
 #   1. check node >= 22.19 (pi's floor)
 #   2. npm install --ignore-scripts  (cc-safety-net library + pinned pi devDep)
@@ -94,8 +104,8 @@ with open(dst, "w") as f:
 PY
   echo "    wrote $2"
 }
-copy_example settings.json.example settings.json
-copy_example web-search.json.example web-search.json
+copy_example settings.json.example settings.json keep
+copy_example web-search.json.example web-search.json keep
 copy_example models.json.example models.json keep
 copy_example approval-policy.example approval-policy.json keep
 
@@ -179,9 +189,19 @@ if [ "$WANT_DESKTOP" = "1" ]; then
   # the actual checkout root so the entry works wherever the repo lives. Install to
   # BOTH ~/Desktop (double-clickable) and the application menu (KRunner / app launcher).
   DESKTOP_SRC="$HERE/launch/pi-harness.desktop"
+  # Literal substitution via python3 — NOT sed: a checkout path containing `&`
+  # (sed replacement metachar) or `|` (the delimiter) would corrupt the entry
+  # (PLAN.md §11 finding 8). python3 is already a hard dependency of this script.
   for dst in "$HOME/Desktop/pi-harness.desktop" "$HOME/.local/share/applications/pi-harness.desktop"; do
     mkdir -p "$(dirname "$dst")"
-    sed "s|/home/fred/Projects/pi-harness|$HERE|g" "$DESKTOP_SRC" > "$dst"
+    python3 - "$DESKTOP_SRC" "$dst" "$HERE" <<'PY'
+import sys
+src, dst, here = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(src) as f:
+    text = f.read()
+with open(dst, "w") as f:
+    f.write(text.replace("/home/fred/Projects/pi-harness", here))
+PY
     chmod 755 "$dst"
   done
   # Mark the ~/Desktop copy trusted/launchable (gio is the GNOME mechanism; on KDE the
