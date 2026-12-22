@@ -46,7 +46,7 @@ done
 # reports/phase2-full-stack-report.md: pi-session-recall (session_search name
 # hard-conflicts with pi-hermes-memory) and pi-lsp (lost the lens/lsp bake-off).
 PACKAGES=(
-  "npm:pi-subagents@0.90.0"
+  "npm:pi-subagents@0.91.0"
   "npm:pi-web-access@0.49.0"
   "npm:pi-agent-browser-native@0.9.92"
   "npm:pi-protokoll@0.9.14"
