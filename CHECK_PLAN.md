@@ -388,3 +388,17 @@ overlap — native surface is 10 tools).
 
 **Docs:** "46 tools" was stale (actual 49 non-MCP + 195 MCP); fixed in this
 commit along with the §11 finding-14 closure.
+
+### Follow-ups landed (after the review commit, 2026-12-22)
+
+- `6926699` cc-safety-net 2.10.1 → 2.10.3 (security bypass closed, measured).
+- `56c8160` pin-sync guard test (C2-1); suite now 112/112.
+- `a626aa3` routine bumps: pi-agent-browser-native 0.9.92, pi-hermes-memory
+  0.14.2, pi-plan-mode 0.68.0, pi-lens 4.7.0, pi devDep 1.11.0.
+- `290c7be` pi-subagents 0.90.0 → 0.91.0; re-dumped live: **66 non-MCP /
+  261 total** (23 subagent-family tools); PLAN §0 + README + `_comment`
+  counts updated in the same change.
+
+Still open: width.ts delete-or-wire decision (C2-4); SearXNG tag bump
+(`2026.12.22-3d7dbb6a3`) per the documented procedure; watch
+`pi-interactive-shell` upstream activity.
