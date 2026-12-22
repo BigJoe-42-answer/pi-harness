@@ -33,16 +33,29 @@ export function isBuiltin(binary: string): boolean {
 /** True when `binary` resolves to an executable: an absolute/relative path that
  *  exists and is executable, or a name found in one of the PATH directories. */
 export function isBinaryAvailable(binary: string, pathEnv: string = process.env.PATH ?? "", cwd: string = process.cwd()): boolean {
-  if (isAbsolute(binary) || binary.includes("/")) {
-    const p = isAbsolute(binary) ? binary : resolve(cwd, binary);
+  const expanded = expandHome(binary);
+  if (isAbsolute(expanded) || expanded.includes("/")) {
+    const p = isAbsolute(expanded) ? expanded : resolve(cwd, expanded);
     return isExecutable(p);
   }
   for (const dir of pathEnv.split(":")) {
     if (!dir) continue;
-    const candidate = join(dir, binary);
+    const candidate = join(dir, expanded);
     if (isExecutable(candidate)) return true;
   }
   return false;
+}
+
+/** Expand a leading `~` / `~/` to the home directory. The shell does this before
+ *  exec, so `~/.local/bin/freecad-mcp` names a real path; without expansion the
+ *  gate resolved it against the cwd and reported a missing application
+ *  (2026-12-22 user report). */
+function expandHome(p: string): string {
+  const home = process.env.HOME ?? "";
+  if (!home) return p;
+  if (p === "~") return home;
+  if (p.startsWith("~/")) return home + p.slice(1);
+  return p;
 }
 
 function isExecutable(p: string): boolean {

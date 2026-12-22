@@ -435,6 +435,10 @@ function isBinaryToken(word: string): boolean {
   if (word.startsWith("(") || word.startsWith("$")) return false;
   if (word.includes("=")) return false;
   if (word.includes("$(") || word.includes(")") || word.includes("}")) return false;
+  // A redirection is never an application. Caught live 2026-12-22: the segment
+  // `2>&1 | head` (a stray redirect opening a chain segment) yielded `2>&1` as
+  // the leading binary and tripped the missing-app trigger.
+  if (word.includes(">") || word.includes("<")) return false;
   return !SHELL_KEYWORDS.has(word);
 }
 
@@ -467,6 +471,38 @@ export function extractDefinedNames(command: string): Set<string> {
   return names;
 }
 
+/** Like `leadingBinary`, but keeps a path-qualified word intact (`./install.sh`,
+ *  `~/.local/bin/freecad-mcp`, `/usr/local/bin/mytool`) instead of reducing it to
+ *  its basename. Basename-ifying a path made the missing-app check look the name
+ *  up on PATH, where it is not — so `./install.sh --searxng` and
+ *  `~/.local/bin/freecad-mcp --version` were both flagged as missing applications
+ *  (2026-12-22 user report). Escalation detection still uses `leadingBinary`,
+ *  which wants the basename (`/usr/bin/sudo` is still `sudo`). */
+function leadingBinaryRaw(words: string[]): string | null {
+  let i = 0;
+  let sawWrapper = false;
+  while (i < words.length) {
+    const w = words[i];
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) {
+      i++;
+      continue;
+    }
+    const base = (w.split("/").pop() ?? w).toLowerCase();
+    if (COMMAND_WRAPPERS.has(base)) {
+      sawWrapper = true;
+      i++;
+      continue;
+    }
+    if (sawWrapper && w.startsWith("-")) {
+      i++;
+      continue;
+    }
+    // Keep the path form so availability is checked against the path itself.
+    return w.includes("/") ? w : base;
+  }
+  return null;
+}
+
 export function extractBinaries(command: string): string[] {
   const out: string[] = [];
   for (const segment of splitCommandChain(command)) {
@@ -478,7 +514,7 @@ export function extractBinaries(command: string): string[] {
     // `bash` and lose the `#`. Caught live 2026-12-18: a `# comment` line in a
     // multi-line command tripped the missing-app trigger.
     if (words[0].startsWith("#")) continue;
-    const binary = leadingBinary(words);
+    const binary = leadingBinaryRaw(words);
     if (binary && isBinaryToken(binary)) out.push(binary);
   }
   return out;

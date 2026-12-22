@@ -143,8 +143,18 @@ test("extractBinaries: skips env assignments and wrappers", () => {
   assert.deepEqual(extractBinaries("FOO=bar sudo cmd"), ["sudo"]);
   assert.deepEqual(extractBinaries("nohup python3 x.py"), ["python3"]);
 });
-test("extractBinaries: basename of a path", () => {
-  assert.deepEqual(extractBinaries("/usr/local/bin/mytool run"), ["mytool"]);
+test("extractBinaries: keeps a path-qualified binary as a path", () => {
+  // Basename-ifying a path made the missing-app check look the name up on PATH,
+  // where it is not — `./install.sh` and `~/.local/bin/freecad-mcp` were both
+  // flagged as missing applications (2026-12-22 user report).
+  assert.deepEqual(extractBinaries("/usr/local/bin/mytool run"), ["/usr/local/bin/mytool"]);
+  assert.deepEqual(extractBinaries("bash -n install.sh && ./install.sh --searxng"), ["bash", "./install.sh"]);
+  assert.deepEqual(extractBinaries("~/.local/bin/freecad-mcp --version"), ["~/.local/bin/freecad-mcp"]);
+});
+test("extractBinaries: a stray redirection is not a binary", () => {
+  // Caught live 2026-12-22: `2>&1 | head` yielded `2>&1` as the leading binary.
+  assert.deepEqual(extractBinaries("2>&1 | head"), ["head"]);
+  assert.deepEqual(extractBinaries("echo hi 2>&1 | tail -5"), ["echo", "tail"]);
 });
 
 // ── URL allowlist (ported gate logic) ─────────────────────────────────────
