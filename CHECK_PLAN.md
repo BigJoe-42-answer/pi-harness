@@ -399,6 +399,8 @@ commit along with the §11 finding-14 closure.
   261 total** (23 subagent-family tools); PLAN §0 + README + `_comment`
   counts updated in the same change.
 
-Still open: width.ts delete-or-wire decision (C2-4); SearXNG tag bump
-(`2026.12.22-3d7dbb6a3`) per the documented procedure; watch
-`pi-interactive-shell` upstream activity.
+Landed after the memo: `023f6b6` removed dead `width.ts` + its test
+(C2-4, suite 112 -> 100); SearXNG pin bumped to `2026.12.22-3d7dbb6a3`
+after reviewing the 6-commit window (includes security fix #7078).
+Still open: watch `pi-interactive-shell` upstream activity; restart the
+live SearXNG unit to pick up the new image (`daemon-reload` + restart).

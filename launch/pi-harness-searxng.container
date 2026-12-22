@@ -23,7 +23,10 @@
 # publishes NO plain date tags — only `latest` and date-commit tags — so the
 # pin is the date-commit tag of the last full-day build, with its multi-arch
 # manifest digest recorded for verification:
-#   2026.12.18-d370bd309  sha256:bade17a7edf206091d44fa6230705e3710a99c72c8a050bfa6d9e9c3abbb14a5
+#   2026.12.22-3d7dbb6a3  sha256:56b2e6d3c3d1ba7dc91d85404a84fadf9138e7ccb88bdd55571f2840390354e6
+#   (previous: 2026.12.18-d370bd309 sha256:bade17a7edf206091d44fa6230705e3710a99c72c8a050bfa6d9e9c3abbb14a5;
+#    bump 2026-12-22 after reviewing the 6-commit window d370bd309..3d7dbb6a3,
+#    which includes security fix #7078 removing the remote-command-exec engine.)
 # Bump procedure: check https://hub.docker.com/r/searxng/searxng/tags for a
 # newer date-commit tag → review its changelog (github.com/searxng/searxng
 # releases) → update the tag here → `systemctl --user daemon-reload` → restart
@@ -31,7 +34,7 @@
 
 [Container]
 ContainerName=pi-harness-searxng
-Image=docker.io/searxng/searxng:2026.12.18-d370bd309
+Image=docker.io/searxng/searxng:2026.12.22-3d7dbb6a3
 PublishPort=127.0.0.1:8888:8080
 Volume=%h/.config/pi-harness/searxng/settings.yml:/etc/searxng/settings.yml:ro
 PodmanArgs=--memory=512m --cpus=2
