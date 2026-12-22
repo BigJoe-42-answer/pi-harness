@@ -89,8 +89,13 @@ export default function (pi: ExtensionAPI) {
       if (manual) ctx.ui.notify("serving-model: active model's provider is not OpenAI-compatible; nothing to query.", "info");
       return;
     }
+    // baseUrl source order: the composed Provider (models.json providers carry
+    // it there — getProviderAuth() resolves the KEY but returns no baseUrl for
+    // them, verified 2026-12-23), then the auth result (extension-registered
+    // providers).
+    const provider = ctx.modelRegistry.getProvider(model.provider);
     const auth = await ctx.modelRegistry.getProviderAuth(model.provider);
-    const baseUrl = auth?.auth?.baseUrl;
+    const baseUrl = provider?.baseUrl ?? auth?.auth?.baseUrl;
     if (!baseUrl) {
       if (manual) ctx.ui.notify(`serving-model: provider "${model.provider}" has no baseUrl configured.`, "warning");
       return;
