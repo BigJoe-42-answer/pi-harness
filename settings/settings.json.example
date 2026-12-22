@@ -24,7 +24,7 @@
     "reasoning models 400 on it). Keys are PREFIXES (strata/ matches every strata",
     "model), not globs. See settings/PROFILES.md for the full local-vs-frontier split.",
     "",
-    "SKILLS: the repo's skills/ dir (research-workflow, benchmark-reproduction) is the versioned source; install.sh deploys it to <agent-dir>/skills, which pi auto-discovers as USER skills (globalBaseDir=agentDir). No settings key is needed: the settings 'skills' array is an enable/disable FILTER for auto-discovered dirs (patterns !exclude / +include / -exclude), NOT a path source - a bare relative path there is a no-op. Skills are prompt content (name+description+path go in the system prompt, full text loads on demand), NOT tools - they do not change the 46-tool surface."
+    "SKILLS: the repo's skills/ dir (research-workflow, benchmark-reproduction) is the versioned source; install.sh deploys it to <agent-dir>/skills, which pi auto-discovers as USER skills (globalBaseDir=agentDir). No settings key is needed: the settings 'skills' array is an enable/disable FILTER for auto-discovered dirs (patterns !exclude / +include / -exclude), NOT a path source - a bare relative path there is a no-op. Skills are prompt content (name+description+path go in the system prompt, full text loads on demand), NOT tools - they do not change the 49-tool (non-MCP) surface."
   ],
   "quietStartup": true,
   "defaultProvider": "strata",

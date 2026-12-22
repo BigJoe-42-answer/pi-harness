@@ -11,7 +11,7 @@ command-safety gate, per-model profiles, and a reproducible install.
 
 > **Status:** Phases 0–3 are complete and verified, and the §11 code-quality
 > remediation (8 work packages, 25 findings) is implemented. The live harness
-> loads **46 tools with no conflicts** on pi 1.10.0 / Node 26 / the strata local
+> loads **49 non-MCP tools with no conflicts** on pi 1.10.0 / Node 26 / the strata local
 > model, with **110/110 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
 > [`reports/`](reports/).
 
@@ -89,7 +89,9 @@ session) and pi-lsp (lost the lens/LSP bake-off, 7/9 vs 8/9 planted errors).
 
 ## Tool surface
 
-**46 tools, no conflicts.** Verify with the deterministic `getAllTools()` dump —
+**49 non-MCP tools, no conflicts** (46 from the pinned stack + 3 native
+MCP-client tools once `mcp.json` is materialised; 244 total with the FreeCAD
+MCP servers). Verify with the deterministic `getAllTools()` dump —
 do *not* trust the model to list its own tools (small-model self-reports are
 unreliable):
 
