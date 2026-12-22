@@ -4,7 +4,7 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
-**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **66 non-MCP tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions; +3 native MCP-client tools once `mcp.json` is materialised — 261 total with the FreeCAD MCP servers. pi-subagents 0.91.0 replaced the single `subagent` tool with 23 family tools, CHECK_PLAN.md WP-C1), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.11.0 / Node 26 / strata local model. **112/112 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
+**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **66 non-MCP tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions; +3 native MCP-client tools once `mcp.json` is materialised — 261 total with the FreeCAD MCP servers. pi-subagents 0.91.0 replaced the single `subagent` tool with 23 family tools, CHECK_PLAN.md WP-C1), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.11.0 / Node 26 / strata local model. **100/100 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
 
 ### Operational quick reference
 
@@ -38,7 +38,7 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 - **Small-model self-reports about tools are unreliable** (both directions). Validate registration with the `getAllTools()` dump, never by asking the model.
 - **npm walk-up hazard**: always have a `package.json` before `npm install` inside a subdirectory, or npm installs into the parent.
 - **cc-safety-net is ESM-only**; import it as `cc-safety-net/api` (the `checkCommand` library). Node's native type-stripping refuses `.ts` under `node_modules`, so probe `.ts` packages through pi's own jiti loader, not `node`.
-- **`width.ts` emoji table is an approximation** (Transport emoji U+1F680–1F6FF undercount by 1); `terminalColumns` applies a 2-col safety margin.
+- **`width.ts` emoji table is an approximation** (Transport emoji U+1F680–1F6FF undercount by 1); `terminalColumns` applies a 2-col safety margin. *(Removed 2026-12-22, CHECK_PLAN.md C2-4: dead code — no importer outside its own test.)*
 
 ### Phase 2 starting point
 
@@ -416,7 +416,7 @@ Issues surfaced while the user was driving the TUI mid-remediation (findings 23�
 - Fail-closed `confirmOrBlock` without UI; session-scoped approvals; refusal messages that forbid re-routing.
 - `isShellTool` covers `bash`, `Bash`, `powershell`, `ShellSession`, `ShellStart`, `interactive_shell`, `bg_run` (the 2026-12-18 fix).
 - `benchmark-profiles` merge-order regression and temperature split are tested.
-- `width.ts` CJK/emoji truncation is tested; `terminalColumns` safety margin.
+- ~~`width.ts` CJK/emoji truncation is tested~~ — removed 2026-12-22 (CHECK_PLAN.md C2-4: dead code, no importer).
 - CI definition is pinned (`actions/checkout@v5`, `setup-node@v5`, `npmscan-action@v1.4.1`).
 
 ### Remediation plan (expanded, 2026-12-18)

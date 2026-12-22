@@ -12,7 +12,7 @@ command-safety gate, per-model profiles, and a reproducible install.
 > **Status:** Phases 0–3 are complete and verified, and the §11 code-quality
 > remediation (8 work packages, 25 findings) is implemented. The live harness
 > loads **66 non-MCP tools with no conflicts** on pi 1.11.0 / Node 26 / the strata local
-> model, with **112/112 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
+> model, with **100/100 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
 > [`reports/`](reports/).
 
 ## Design principles
@@ -147,7 +147,7 @@ Keys are **prefixes**, not globs. Full split + rationale:
 ## Testing & CI
 
 ```sh
-npm test               # vitest run (112 tests)
+npm test               # vitest run (100 tests)
 npm run typecheck      # tsc --noEmit (TS 7) over extensions/ + test/
 bash scripts/ci.sh     # local CI: typecheck + tests + lockfile integrity guard
 ```
@@ -163,7 +163,7 @@ plain `node:assert` (migrated from `node --test` in Phase 3).
 
 ```
 pi-harness/
-├── extensions/          # harness-owned: approval-gate, benchmark-profiles, _shared
+├── extensions/          # harness-owned: approval-gate, benchmark-profiles
 ├── settings/            # *.example configs + PROFILES.md (materialised to agent dir)
 ├── skills/              # pi-native skills (research-workflow, benchmark-reproduction)
 ├── launch/              # start-pi-harness.sh + SearXNG quadlet
