@@ -191,8 +191,14 @@ EOF
     echo "==> SearXNG settings already present, left untouched: $SEARXNG_CFG_DIR/settings.yml"
   fi
   install -D -m 644 "$HERE/launch/pi-harness-searxng.container" "$QUADLET_DST"
+  # Cap podman's user-level network-online wait dependency at 2s. Quadlet
+  # units Wants=podman-user-wait-network-online.service, whose loop never
+  # succeeds here, so every cold container start used to stall the launcher
+  # for the full 90s systemd default (measured 2026-12-23: 91s frozen).
+  install -D -m 644 "$HERE/launch/podman-wait-network-online.override.conf" \
+    "$CFG_HOME/systemd/user/podman-user-wait-network-online.service.d/override.conf"
   systemctl --user daemon-reload
-  echo "==> installed quadlet: $QUADLET_DST (session-scoped; the launcher starts/stops it)"
+  echo "==> installed quadlet: $QUADLET_DST (session-scoped; the launcher starts/stops it) + network-online wait capped at 2s"
 fi
 
 if [ "$WANT_DESKTOP" = "1" ]; then

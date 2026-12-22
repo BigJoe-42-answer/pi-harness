@@ -15,6 +15,15 @@
 #   install -D -m 644 launch/pi-harness-searxng.container ~/.config/containers/systemd/pi-harness-searxng.container
 #   systemctl --user daemon-reload
 #
+# ALSO install the wait-unit cap (install.sh does both): quadlet units
+# Wants=podman-user-wait-network-online.service, whose network-online loop
+# never succeeds here, so every COLD start of this unit stalled `systemctl
+# --user start` for the full 90s default timeout (measured 2026-12-23: 91s
+# frozen terminal before pi painted). install.sh drops
+# launch/podman-wait-network-online.override.conf into
+# ~/.config/systemd/user/podman-user-wait-network-online.service.d/ and the
+# launcher starts with --no-block; cold start then measures ~3s.
+#
 # Bound to 127.0.0.1 ONLY: an open LAN proxy is not what this is for, and the
 # url-gate whitelist entry (127.0.0.1:8888) stays a loopback host.
 #

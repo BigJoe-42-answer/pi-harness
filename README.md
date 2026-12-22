@@ -67,7 +67,7 @@ LLAMACPP_API_KEY=$(cat ~/.config/strata/key) \
 | Community packages (11) | One per capability slot, exact-pinned in `settings.json` + `install.sh` — see the table below. |
 | `settings/` | `*.example` configs materialised into the agent dir by `install.sh` (settings, web-search, models, approval-policy, protokoll, pi-lens, hermes-memory, `mcp.json` — MCP registrations, e.g. the FreeCAD bridges); `PROFILES.md` documents the local-vs-frontier split. |
 | `skills/` | pi-native Agent Skills (`research-workflow`, `benchmark-reproduction`), deployed to the agent dir's `skills/`. |
-| `launch/start-pi-harness.sh` | Launcher: session-scoped SearXNG lifecycle, agent-dir/env setup, sources the strata key, execs pi with the harness extensions via `-e`. |
+| `launch/start-pi-harness.sh` | Launcher: session-scoped SearXNG lifecycle (non-blocking start — see the 90s podman wait-unit cap in `launch/podman-wait-network-online.override.conf`), agent-dir/env setup, sources the strata key, execs pi with the harness extensions via `-e`. |
 
 ### Community stack (exact pins)
 

@@ -411,6 +411,16 @@ CONFIGURED id, so the TUI named a model the server was not answering with. The
 extension queries the active provider's `/models` (session start, model switch,
 per turn, `/serving`) and shows the SERVED model in the footer, warning on
 mismatch. Suite 100 → 111.
+Landed after the memo: startup-freeze root cause found (2026-12-23, user
+measured 91s frozen terminal before pi painted): quadlet's
+`Wants=podman-user-wait-network-online.service` loops `until systemctl
+is-active network-online.target` — never true here — so every COLD start of
+pi-harness-searxng paid the full 90s TimeoutStartSec before the container
+began (journal: stop 17:01:56 → wait-unit timeout 17:03:29 → container up
+<1s). Fix: `launch/podman-wait-network-online.override.conf` caps the wait
+unit at 2s (installed by install.sh) + launcher starts the unit with
+`--no-block`; cold start re-measured at 3.1s. The earlier "70s" report was
+the same penalty.
 Landed after the memo: live agent dir reinstalled to the repo pins
 (live `settings.json` packages[] == `settings.json.example`, verified);
 tool surface re-dumped after the reinstall: still **66 non-MCP / 261

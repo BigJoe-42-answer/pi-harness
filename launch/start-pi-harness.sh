@@ -59,7 +59,12 @@ ph_searxng_start() {
   fi
   # systemctl --user start is idempotent: a container left running by a crashed
   # previous session is simply reused (the leak is self-healing).
-  if ! systemctl --user start "$PH_SEARXNG_UNIT" 2>/dev/null; then
+  # --no-block is load-bearing: quadlet's podman-user-wait-network-online
+  # dependency (Wants=) can stall a BLOCKING start for the full unit timeout
+  # (90s measured 2026-12-23) before the container even begins, freezing the
+  # terminal before pi paints. With --no-block the call returns at once and
+  # the curl poll below decides readiness; the unit itself still starts.
+  if ! systemctl --user start --no-block "$PH_SEARXNG_UNIT" 2>/dev/null; then
     echo "WARNING: $PH_SEARXNG_UNIT could not be started — is launch/pi-harness-searxng.container installed under ~/.config/containers/systemd/? web_search will fall back to DuckDuckGo." >&2
     return 0
   fi
