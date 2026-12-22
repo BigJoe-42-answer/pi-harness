@@ -1,0 +1,28 @@
+{
+  "_comment": [
+    "MCP server registrations — materialise to $PI_HARNESS_AGENT_DIR/mcp.json.",
+    "Both entries drive a running FreeCAD instance; each needs its FreeCAD",
+    "workbench active (see descriptions). Install the servers first:",
+    "  neka:   uv tool install freecad-mcp   (or: uvx freecad-mcp, as below)",
+    "  robust: uv tool install freecad-mcp-server  -> ~/.local/bin/freecad-mcp",
+    "FreeCAD side: neka uses the 'MCP Addon' workbench (Start RPC Server, :9875);",
+    "robust uses the 'Robust MCP Bridge' workbench (Start MCP Bridge, :9876).",
+    "exposure 'direct' exposes the tools straight to the model. Drop either entry",
+    "if you only want one. If the harness launcher's PATH lacks ~/.local/bin,",
+    "make the commands absolute (e.g. /home/you/.local/bin/freecad-mcp)."
+  ],
+  "mcpServers": {
+    "freecad": {
+      "command": "uvx",
+      "args": ["freecad-mcp"],
+      "exposure": "direct",
+      "description": "neka-nat/freecad-mcp: control FreeCAD over XML-RPC :9875 (MCP Addon workbench, Start RPC Server). Create/edit documents, run Python, FEM, screenshots."
+    },
+    "freecad-robust": {
+      "command": "freecad-mcp",
+      "env": { "FREECAD_MODE": "socket" },
+      "exposure": "direct",
+      "description": "spkane/freecad-robust-mcp-server: 150+ typed CAD tools over socket :9876 (Robust MCP Bridge workbench, Start MCP Bridge; paired)."
+    }
+  }
+}

@@ -108,6 +108,9 @@ copy_example settings.json.example settings.json keep
 copy_example web-search.json.example web-search.json keep
 copy_example models.json.example models.json keep
 copy_example approval-policy.example approval-policy.json keep
+# MCP registrations (FreeCAD bridges). "keep" so a user's own servers survive;
+# delete the file to re-materialise the FreeCAD defaults.
+copy_example mcp.json.example mcp.json keep
 
 # Phase 2 package configs (landed in the agent dir so they survive a repo move).
 # pi-lens reads its global config from $PI_CODING_AGENT_DIR/extensions/pi-lens.json;
@@ -169,10 +172,23 @@ if [ "$WANT_SEARXNG" = "1" ]; then
   QUADLET_DST="$CFG_HOME/containers/systemd/pi-harness-searxng.container"
   SEARXNG_CFG_DIR="$CFG_HOME/pi-harness/searxng"
   mkdir -p "$SEARXNG_CFG_DIR"
+  # Generate settings.yml once, mode 600, NEVER overwritten (the secret_key
+  # must stay stable across restarts). JSON format + limiter-off are required
+  # for loopback web_search; without this file the quadlet's Volume mount
+  # fails and the unit never starts.
   if [ ! -f "$SEARXNG_CFG_DIR/settings.yml" ]; then
-    echo "WARNING: $SEARXNG_CFG_DIR/settings.yml is missing — copy a SearXNG settings.yml" >&2
-    echo "         (JSON format enabled, secret_key set, limiter off for loopback) before" >&2
-    echo "         starting the quadlet, or SearXNG will not serve JSON results." >&2
+    umask 077
+    cat > "$SEARXNG_CFG_DIR/settings.yml" <<EOF
+use_default_settings: true
+server:
+  secret_key: "$(openssl rand -hex 32)"
+  limiter: false              # loopback single-user instance
+search:
+  formats: [html, json]       # the json format is what web_search dials
+EOF
+    echo "==> SearXNG settings generated at $SEARXNG_CFG_DIR/settings.yml (mode 600)."
+  else
+    echo "==> SearXNG settings already present, left untouched: $SEARXNG_CFG_DIR/settings.yml"
   fi
   install -D -m 644 "$HERE/launch/pi-harness-searxng.container" "$QUADLET_DST"
   systemctl --user daemon-reload

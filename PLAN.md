@@ -195,6 +195,7 @@ pi-harness/                      # private repo, never published
 │   ├── settings.json.example     # packages list, thinking defaults, compaction reserve
 │   ├── approval-policy.example   # §4.1: denied_call/sudo/missing_app → ask; workaround → forbid
 │   ├── web-search.json.example   # searxng first, duckduckgo fallback, SSRF defaults
+│   ├── mcp.json.example          # MCP registrations (FreeCAD bridges, :9875 / :9876)
 │   └── protokoll.json.example    # local-profile compaction
 ├── launch/                       # shim: SearXNG quadlet up/down, env, exec pi; + pi-harness.desktop + icons/pi-harness.svg (§8.5)
 ├── install.sh                    # node check, npm i --ignore-scripts, playwright, desktop entries
@@ -386,13 +387,15 @@ Scope: `extensions/`, `install.sh`, `launch/`, `settings/`, CI, tests. Verified 
 
 ### Found & fixed during remediation (live TUI, 2026-12-18)
 
-Three issues surfaced while the user was driving the TUI mid-remediation (findings 23–24 at commit `0ef3d07`; finding 25 from a later user report):
+Issues surfaced while the user was driving the TUI mid-remediation (findings 23–24 at commit `0ef3d07`; finding 25 from a later user report; findings 26–27 from the 2026-12-19 FreeCAD/SearXNG session):
 
 | # | Finding | Fix |
 |---|---|---|
 | 23 | **Missing-app dialog was a yes/no whose message named two options** ("Proceed anyway … or tell the user to install it?") — the UI could not express the choice the text described. | The trigger now uses `ctx.ui.select` with a real two-option choice: **"Work around — proceed anyway"** vs **"Stop — I'll install it myself, then retry"**. Cancel / no-UI still fails closed. A new `missingAppUserInstallRefusalReason` tells the model to name the install command and **wait** on the user-install path (no substitution, no workaround). |
 | 24 | **A leading `#` (shell comment / shebang) was parsed as a missing binary** and tripped the missing-app trigger — caught when a `# comment` line inside a multi-line command was blocked. | `extractBinaries` now skips comment segments on the **raw** first word (`leadingBinary` would reduce `#!/bin/bash` to the basename `bash` and lose the `#`). |
 | 25 | **The missing-app gate caught function calls** (2026-12-18 user report, confirmed by probe): a function/alias the command itself defines (`myfunc() { … }; myfunc`, `alias ll=…; ll`, `function myfunc { … }`) had its *call* flagged as a missing app; a subshell grouping `(cd …)` yielded the token `(cd`; a variable used as a command (`$FOO`) yielded `$foo`. | New `extractDefinedNames(command)` scans for `name(){`/`name()(`, `function name`, and `alias name=` definitions; the hook filters those names out of the missing-app candidates. `isBinaryToken` now also rejects tokens starting with `(` (subshell/grouping) or `$` (variable/parameter expansion). A real missing binary is still flagged and still fails closed. |
+| 26 | **SearXNG quadlet never started — `pi-harness-searxng.service: Unit not found` at pi launch** (2026-12-19 user report). `install.sh --searxng` only *warned* that `settings.yml` was missing, but the quadlet bind-mounts that file, so a missing file means the container unit is never created and the launcher's `systemctl --user start` fails. | `install.sh` now **generates** `$CFG_HOME/pi-harness/searxng/settings.yml` on first install (`umask 077`, mode 600, `openssl rand -hex 32` secret_key, `limiter: false`, `formats: [html, json]` — JSON is what `web_search` needs). Never overwritten, so the `secret_key` stays stable across restarts. |
+| 27 | **No MCP registration story in the harness** — FreeCAD MCP servers were configured by hand in the live agent dir, outside version control. | New `settings/mcp.json.example` (neka-nat/freecad-mcp over XML-RPC `:9875` + spkane/freecad-robust-mcp-server over socket `:9876`, both `exposure: direct`) materialised by `install.sh` with `keep`, so user edits survive. |
 
 ### Medium/low-severity notes
 
