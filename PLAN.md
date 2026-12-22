@@ -11,8 +11,8 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 | Thing | Value |
 |---|---|
 | Repo root | `/home/fred/Projects/pi-harness` (private, never published) · remote `git@github.com:BigJoe-42-answer/pi-harness.git`, branch `main` |
-| pi binary | `./node_modules/.bin/pi` (pinned devDep `@earendil-works/pi-coding-agent@1.10.0`) |
-| Agent dir | `~/.config/pi-harness/agent` (`PI_CODING_AGENT_DIR`) — settings.json (3 pkg pins), models.json (strata), web-search.json, approval-policy.json, npm/node_modules |
+| pi binary | `./node_modules/.bin/pi` (pinned devDep `@earendil-works/pi-coding-agent@1.11.0`) |
+| Agent dir | `~/.config/pi-harness/agent` (`PI_CODING_AGENT_DIR`) — settings.json (11 pkg pins), models.json (strata), web-search.json, approval-policy.json, mcp.json, npm/node_modules |
 | URL whitelist | `~/.config/pi-harness/url-whitelist.json` (approval-gate reads it; env override `PI_HARNESS_URL_WHITELIST`) |
 | strata API key | `~/.config/strata/key` (mode 600); launcher sources it into `LLAMACPP_API_KEY`; override `STRATA_KEY_FILE` |
 | strata server | `http://192.168.40.112:8080/v1`, model `qwen4-35b-a3b-ud-q6_k_xl`, **exactly one slot** (one prompt at a time) |
@@ -27,8 +27,8 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 1. **approval-gate is the ONE command-safety gate** and uses cc-safety-net as a **library** (`import { checkCommand } from "cc-safety-net/api"`), NOT as a pi package — cc-safety-net's own pi extension hard-blocks with no ask, defeating §4.1. cc-safety-net is a repo npm dependency.
 2. **Fail closed without a UI.** Every §4.1 trigger pauses via `ctx.ui.confirm` in a TUI; headless/subagent (no UI or stale ctx) → block with an instructive reason. Never guess, never re-route through another interpreter.
 3. **Harness extensions load via `-e`** (launcher passes approval-gate + benchmark-profiles), because they import cc-safety-net from the repo's node_modules and pi must run with the repo as cwd. Community packages load from the agent dir's `settings.json` `packages[]`.
-4. **Exact pins + `--ignore-scripts`.** Stack: `pi-subagents@0.90.0`, `pi-web-access@0.49.0`, `pi-agent-browser-native@0.9.90`. Bump only after reading each changelog.
-5. **Browser slot = `pi-agent-browser-native`** (primary; needs the separate `agent-browser` CLI, not yet installed). Alternate `pi-chrome`; `@onkernel/browser-loop` excluded (cloud-only).
+4. **Exact pins + `--ignore-scripts`.** Stack (2026-12-22): `pi-subagents@0.91.0`, `pi-web-access@0.49.0`, `pi-agent-browser-native@0.9.92`, … (full list in `settings/settings.json.example`). Bump only after reading each changelog.
+5. **Browser slot = `pi-agent-browser-native`** (primary; the separate `agent-browser` CLI is installed, 0.45.1 at `~/.local/bin`). Alternate `pi-chrome`; `@onkernel/browser-loop` excluded (cloud-only).
 6. **ask-user = pi-native `ctx.ui`** for approval-gate. `@juicesharp/rpiv-ask-user-question` loads/registers fine but is demoted to an **optional Phase-2** add-on (headless behavior unverified, +2 packages).
 7. **Session-scoped approvals only** (approved command strings + URL hosts live for the process, never persisted).
 
