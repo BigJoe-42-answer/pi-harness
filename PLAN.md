@@ -4,7 +4,7 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
-**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **46 tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.10.0 / Node 26 / strata local model. **109/109 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
+**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **46 tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.10.0 / Node 26 / strata local model. **110/110 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
 
 ### Operational quick reference
 
