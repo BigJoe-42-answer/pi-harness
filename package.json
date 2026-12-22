@@ -22,7 +22,7 @@
     "cc-safety-net": "2.10.3"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

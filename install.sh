@@ -48,15 +48,15 @@ done
 PACKAGES=(
   "npm:pi-subagents@0.90.0"
   "npm:pi-web-access@0.49.0"
-  "npm:pi-agent-browser-native@0.9.90"
+  "npm:pi-agent-browser-native@0.9.92"
   "npm:pi-protokoll@0.9.14"
-  "npm:pi-hermes-memory@0.13.0"
+  "npm:pi-hermes-memory@0.14.2"
   "npm:@juicesharp/rpiv-todo@2.16.0"
-  "npm:@narumitw/pi-plan-mode@0.67.0"
+  "npm:@narumitw/pi-plan-mode@0.68.0"
   "npm:pi-checkpoints@0.1.1"
   "npm:pi-background@0.4.19"
   "npm:pi-interactive-shell@0.18.0"
-  "npm:pi-lens@4.6.2"
+  "npm:pi-lens@4.7.0"
 )
 
 echo "==> pi-harness install"
