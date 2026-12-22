@@ -39,7 +39,8 @@ Findings are recorded in a table at the bottom of this file using the same shape
 **In scope**
 
 - The 11 pinned community packages (`settings/settings.json.example` → `packages[]`).
-- The 2 harness-owned extensions (`extensions/approval-gate`, `extensions/benchmark-profiles`)
+- The 3 harness-owned extensions (`extensions/approval-gate`, `extensions/benchmark-profiles`,
+  `extensions/serving-model`)
   and `extensions/_shared`.
 - The npm dependency used as a library (`cc-safety-net`).
 - pi itself (`@earendil-works/pi-coding-agent` devDep) and dev tooling
@@ -110,6 +111,7 @@ the changelog before any bump. WP-C1 turns "behind" into a per-package decision.
 | Code intelligence | `pi-lens` | community |
 | Command safety | `extensions/approval-gate` (+ `cc-safety-net` as a library) | **harness** |
 | Per-model profiles | `extensions/benchmark-profiles` | **harness** |
+| Served-model visibility | `extensions/serving-model` | **harness** |
 
 Tool surface baseline: **46 tools, no conflicts** (`PLAN.md` §0). Re-measure with
 `spike/extensions/dump-tools.ts` — do not ask the model to list its own tools.
@@ -402,6 +404,13 @@ commit along with the §11 finding-14 closure.
 Landed after the memo: `023f6b6` removed dead `width.ts` + its test
 (C2-4, suite 112 -> 100); SearXNG pin bumped to `2026.12.22-3d7dbb6a3`
 after reviewing the 6-commit window (includes security fix #7078).
+Landed after the memo: `serving-model` extension (2026-12-23) — the strata
+server (llama.cpp + llamaswap) was serving `qwen3.8-flash-next-iq3_s` while
+`models.json` pinned `qwen4-35b-a3b-ud-q6_k_xl`; pi's footer only shows the
+CONFIGURED id, so the TUI named a model the server was not answering with. The
+extension queries the active provider's `/models` (session start, model switch,
+per turn, `/serving`) and shows the SERVED model in the footer, warning on
+mismatch. Suite 100 → 111.
 Landed after the memo: live agent dir reinstalled to the repo pins
 (live `settings.json` packages[] == `settings.json.example`, verified);
 tool surface re-dumped after the reinstall: still **66 non-MCP / 261

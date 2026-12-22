@@ -88,6 +88,14 @@ to run *against* here, independent of compute or adaptation effort.
 
 Even with the blockers lifted, a clean comparison needs all of the following:
 
+**Model identity**
+- Verify the server actually serves the pinned model before and during the run:
+  `extensions/serving-model` shows the served id in the footer and warns on
+  mismatch (llamaswap can swap the model under a pinned `models.json`; observed
+  2026-12-23: served `qwen3.8-flash-next-iq3_s` vs pinned
+  `qwen4-35b-a3b-ud-q6_k_xl`). A benchmark run should also assert
+  `GET /v1/models` before each task batch.
+
 **Corpus & tooling**
 - Aider: provision the Exercism polyglot corpus at the benchmark root and
   complete the five missing language descriptors (the scaffold is Python-only).

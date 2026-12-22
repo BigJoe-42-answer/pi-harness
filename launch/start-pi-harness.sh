@@ -124,6 +124,7 @@ fi
 "$PI_BIN" \
   -e "$HERE/extensions/approval-gate/index.ts" \
   -e "$HERE/extensions/benchmark-profiles/index.ts" \
+  -e "$HERE/extensions/serving-model/index.ts" \
   "$@" <&0 &
 PH_CHILD_PID=$!
 wait "$PH_CHILD_PID"

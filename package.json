@@ -15,7 +15,8 @@
   "pi": {
     "extensions": [
       "./extensions/approval-gate/index.ts",
-      "./extensions/benchmark-profiles/index.ts"
+      "./extensions/benchmark-profiles/index.ts",
+      "./extensions/serving-model/index.ts"
     ]
   },
   "dependencies": {

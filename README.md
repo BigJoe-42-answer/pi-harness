@@ -1,7 +1,7 @@
 # pi-harness
 
 A coding harness built on [pi](https://pi.dev) (`@earendil-works/pi-coding-agent`),
-assembled from **maintained community extensions** plus two harness-owned
+assembled from **maintained community extensions** plus three harness-owned
 extensions, config, and an installer. **Private — never published**
 (`license: UNLICENSED`).
 
@@ -12,7 +12,7 @@ command-safety gate, per-model profiles, and a reproducible install.
 > **Status:** Phases 0–3 are complete and verified, and the §11 code-quality
 > remediation (8 work packages, 25 findings) is implemented. The live harness
 > loads **66 non-MCP tools with no conflicts** on pi 1.11.0 / Node 26 / the strata local
-> model, with **100/100 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
+> model, with **111/111 tests** green. Full detail in [`PLAN.md`](PLAN.md) §8 and
 > [`reports/`](reports/).
 
 ## Design principles
@@ -53,6 +53,7 @@ LLAMACPP_API_KEY=$(cat ~/.config/strata/key) \
 ./node_modules/.bin/pi \
   -e ./extensions/approval-gate/index.ts \
   -e ./extensions/benchmark-profiles/index.ts \
+  -e ./extensions/serving-model/index.ts \
   -p "…"
 ```
 
@@ -62,6 +63,7 @@ LLAMACPP_API_KEY=$(cat ~/.config/strata/key) \
 |---|---|
 | `extensions/approval-gate` | The **one** command-safety gate (§4.1). Uses `cc-safety-net` as a *library* (`checkCommand`), not as a pi package. Four triggers pause-and-ask in the TUI and **fail closed** headless, each logged to the session JSONL: `sudo` (hands the user the `LOG=$(mktemp); sudo … 2>&1 \| tee "$LOG"` pattern), missing binary, cc-safety-net `denied`, and URL-allowlist. Refusals forbid re-routing the same effect through another interpreter. |
 | `extensions/benchmark-profiles` | Per-model profile resolution (§5.2): `harness.model_profiles` **prefix** keys, settings merge-order regression, context-limit resolution, and `temperature` injection for local providers only. |
+| `extensions/serving-model` | Shows the model the local server **actually serves** in the footer. pi's footer prints the configured id from `models.json`; llamaswap can swap the served model underneath it. Queries the active provider's `/models` (session start, model switch, after each turn, `/serving`) and warns on mismatch. |
 | Community packages (11) | One per capability slot, exact-pinned in `settings.json` + `install.sh` — see the table below. |
 | `settings/` | `*.example` configs materialised into the agent dir by `install.sh` (settings, web-search, models, approval-policy, protokoll, pi-lens, hermes-memory, `mcp.json` — MCP registrations, e.g. the FreeCAD bridges); `PROFILES.md` documents the local-vs-frontier split. |
 | `skills/` | pi-native Agent Skills (`research-workflow`, `benchmark-reproduction`), deployed to the agent dir's `skills/`. |
@@ -147,7 +149,7 @@ Keys are **prefixes**, not globs. Full split + rationale:
 ## Testing & CI
 
 ```sh
-npm test               # vitest run (100 tests)
+npm test               # vitest run (111 tests)
 npm run typecheck      # tsc --noEmit (TS 7) over extensions/ + test/
 bash scripts/ci.sh     # local CI: typecheck + tests + lockfile integrity guard
 ```
@@ -163,7 +165,7 @@ plain `node:assert` (migrated from `node --test` in Phase 3).
 
 ```
 pi-harness/
-├── extensions/          # harness-owned: approval-gate, benchmark-profiles
+├── extensions/          # harness-owned: approval-gate, benchmark-profiles, serving-model
 ├── settings/            # *.example configs + PROFILES.md (materialised to agent dir)
 ├── skills/              # pi-native skills (research-workflow, benchmark-reproduction)
 ├── launch/              # start-pi-harness.sh + SearXNG quadlet

@@ -4,7 +4,7 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 
 ## 0. Current state & how to resume (READ THIS FIRST)
 
-**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **66 non-MCP tools with no conflicts** (11 exact-pinned community packages + the 2 harness-owned extensions; +3 native MCP-client tools once `mcp.json` is materialised — 261 total with the FreeCAD MCP servers. pi-subagents 0.91.0 replaced the single `subagent` tool with 23 family tools, CHECK_PLAN.md WP-C1), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.11.0 / Node 26 / strata local model. **100/100 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
+**Done & verified.** Phase 0 spike (`spike/reports/phase0-spike-report.md`), Phase 1 MVP (`reports/phase1-mvp-report.md`), Phase 2 full stack (`reports/phase2-full-stack-report.md`), and Phase 3 hardening (`reports/phase3-hardening-report.md`) are complete. The harness installs, loads **66 non-MCP tools with no conflicts** (11 exact-pinned community packages + the 3 harness-owned extensions; +3 native MCP-client tools once `mcp.json` is materialised — 261 total with the FreeCAD MCP servers. pi-subagents 0.91.0 replaced the single `subagent` tool with 23 family tools, CHECK_PLAN.md WP-C1), splits local-vs-frontier profiles, and all §4.1 approval triggers work end-to-end on pi 1.11.0 / Node 26 / strata local model. **111/111 unit tests pass on vitest; `tsc --noEmit` typecheck is green; CI is defined (`.github/workflows/`) with a local `scripts/ci.sh`.** Results are summarized in §8.1 (Phase 0), §8.2 (Phase 1), §8.3 (Phase 2), and §8.4 (Phase 3).
 
 ### Operational quick reference
 
@@ -26,7 +26,7 @@ Date: 2026-12-18 · **Rev 5.5 — Status: Phase 0–3 COMPLETE & verified; §11 
 
 1. **approval-gate is the ONE command-safety gate** and uses cc-safety-net as a **library** (`import { checkCommand } from "cc-safety-net/api"`), NOT as a pi package — cc-safety-net's own pi extension hard-blocks with no ask, defeating §4.1. cc-safety-net is a repo npm dependency.
 2. **Fail closed without a UI.** Every §4.1 trigger pauses via `ctx.ui.confirm` in a TUI; headless/subagent (no UI or stale ctx) → block with an instructive reason. Never guess, never re-route through another interpreter.
-3. **Harness extensions load via `-e`** (launcher passes approval-gate + benchmark-profiles), because they import cc-safety-net from the repo's node_modules and pi must run with the repo as cwd. Community packages load from the agent dir's `settings.json` `packages[]`.
+3. **Harness extensions load via `-e`** (launcher passes approval-gate + benchmark-profiles + serving-model), because they import cc-safety-net from the repo's node_modules and pi must run with the repo as cwd. Community packages load from the agent dir's `settings.json` `packages[]`.
 4. **Exact pins + `--ignore-scripts`.** Stack (2026-12-22): `pi-subagents@0.91.0`, `pi-web-access@0.49.0`, `pi-agent-browser-native@0.9.92`, … (full list in `settings/settings.json.example`). Bump only after reading each changelog.
 5. **Browser slot = `pi-agent-browser-native`** (primary; the separate `agent-browser` CLI is installed, 0.45.1 at `~/.local/bin`). Alternate `pi-chrome`; `@onkernel/browser-loop` excluded (cloud-only).
 6. **ask-user = pi-native `ctx.ui`** for approval-gate. `@juicesharp/rpiv-ask-user-question` loads/registers fine but is demoted to an **optional Phase-2** add-on (headless behavior unverified, +2 packages).
@@ -189,7 +189,7 @@ Port into the harness as **custom extensions** (the only code we own):
 ```
 pi-harness/                      # private repo, never published
 ├── package.json                  # pi manifest: pinned exact npm/git sources in packages[]
-├── extensions/                   # ONLY custom glue: approval-gate/ (incl. url-gate), benchmark-profiles/
+├── extensions/                   # ONLY custom glue: approval-gate/ (incl. url-gate), benchmark-profiles/, serving-model/
 ├── skills/                       # research workflow, benchmark-reproduction (from little-coder docs)
 ├── settings/
 │   ├── settings.json.example     # packages list, thinking defaults, compaction reserve
