@@ -402,5 +402,8 @@ commit along with the §11 finding-14 closure.
 Landed after the memo: `023f6b6` removed dead `width.ts` + its test
 (C2-4, suite 112 -> 100); SearXNG pin bumped to `2026.12.22-3d7dbb6a3`
 after reviewing the 6-commit window (includes security fix #7078).
-Still open: watch `pi-interactive-shell` upstream activity; restart the
-live SearXNG unit to pick up the new image (`daemon-reload` + restart).
+Landed after the memo: live agent dir reinstalled to the repo pins
+(live `settings.json` packages[] == `settings.json.example`, verified);
+tool surface re-dumped after the reinstall: still **66 non-MCP / 261
+total**; SearXNG unit restarted on `2026.12.22-3d7dbb6a3`, JSON search
+verified. Still open: watch `pi-interactive-shell` upstream activity.
