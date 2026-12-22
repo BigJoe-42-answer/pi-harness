@@ -171,12 +171,14 @@ pi-harness/
 ├── spike/               # Phase-0/2 experimental artifacts + evidence (bake-off)
 ├── reports/             # phase0/1/2/3 reports
 ├── install.sh           # idempotent installer
-└── PLAN.md              # the plan (read §0, then §8 roadmap)
+├── PLAN.md              # the plan (read §0, then §8 roadmap)
+└── CHECK_PLAN.md        # standing review plan: redundancy, stale pins, alternatives
 ```
 
 ## Documents
 
 - [`PLAN.md`](PLAN.md) — the full plan; a fresh session starts at §0, then §8 (roadmap).
+- [`CHECK_PLAN.md`](CHECK_PLAN.md) — a separate standing review: redundancies, stale pins, and better/native alternatives to the pinned stack (plan only; findings table starts empty).
 - [`reports/`](reports/) — phase0 spike, phase1 MVP, phase2 full-stack, phase3 hardening.
 - [`settings/PROFILES.md`](settings/PROFILES.md) — local-vs-frontier profile split.
 - [`docs/PINNING.md`](docs/PINNING.md) — exact-pin & supply-chain policy.
