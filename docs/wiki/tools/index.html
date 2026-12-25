@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools index · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for Tools index in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html" class="active">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tool surface / Tools</nav><h1>Tools index</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#how">How to read this sub-wiki</a></li><li><a href="#catalog">Catalog</a></li></ul></nav><div class="content">
+<p class="lede">One page per tool <em>family</em> in the harness — the pi core tools, the 11 pinned community packages, the harness's own extensions, and MCP. Each page lists the tool names actually registered by the pinned version, what each does, its key parameters, and the harness-specific notes (gating, config, lazy loading, token cost).</p>
+<h2 id="how">How to read this sub-wiki</h2>
+<ul><li><strong>Names are evidence, not guesses:</strong> taken from the pinned npm tarballs (e.g. <code>pi-subagents@0.91.0</code>) and the harness reports. Where upstream docs describe deferred/lazy tools, that is stated.</li>
+<li><strong>Counts:</strong> the live surface is <strong>66 non-MCP tools</strong> (pi 1.11.0). Phase 2 measured 46 tools at pi-subagents 0.90.0; the jump to 66 is mainly pi-subagents 0.91.0's 23-tool family (9 always-declared + <code>contact_supervisor</code> + 12 deferred, loaded via <code>tool_search</code>). Deferred tools are registered but not declared up front, so a dump that only lists declared tools undercounts them.</li>
+<li><strong>Skills are not tools</strong> — they add ~300 prompt tokens, not tool calls. See <a href="../skills.html">Skills</a>.</li></ul>
+<h2 id="catalog">Catalog</h2>
+<table><tr><th>Sub-wiki</th><th>Source</th><th>Pin</th><th>Tools</th></tr>
+<tr><td><a href="native.html">Pi core tools</a></td><td>pi itself</td><td>1.11.0</td><td>8 core + <code>codemode</code>, <code>tool_search</code></td></tr>
+<tr><td><a href="subagents.html">pi-subagents</a></td><td>nicobailon</td><td>0.91.0</td><td>23 family (9 + 1 + 12 deferred)</td></tr>
+<tr><td><a href="web-access.html">pi-web-access</a></td><td>nicobailon</td><td>0.49.0</td><td><code>web_search</code>, <code>fetch_content</code>, <code>get_search_content</code>, <code>source_check</code></td></tr>
+<tr><td><a href="browser.html">pi-agent-browser-native</a></td><td>fitchmultz</td><td>0.9.92</td><td><code>agent_browser</code>, <code>agent_browser_web_search</code></td></tr>
+<tr><td><a href="protokoll.html">pi-protokoll</a></td><td>sebion7125</td><td>0.9.14</td><td><code>protocol_read/search/turn</code> (+ compaction hooks)</td></tr>
+<tr><td><a href="hermes-memory.html">pi-hermes-memory</a></td><td>chandra447</td><td>0.14.2</td><td><code>memory_add/replace/remove</code>, <code>memory_search</code>, <code>session_search</code>, <code>skill_manage</code></td></tr>
+<tr><td><a href="todo.html">rpiv-todo</a></td><td>juicesharp</td><td>2.16.0</td><td><code>todo</code></td></tr>
+<tr><td><a href="plan-mode.html">pi-plan-mode</a></td><td>narumitw</td><td>0.68.0</td><td>plan-mode question/complete tools + <code>/plan</code> commands</td></tr>
+<tr><td><a href="checkpoints.html">pi-checkpoints</a></td><td>Pringled</td><td>0.1.1</td><td>no tool — hooks on <code>/tree</code> &amp; <code>/fork</code></td></tr>
+<tr><td><a href="background.html">pi-background</a></td><td>Pringled</td><td>0.4.19</td><td><code>bg_run</code>, <code>bg_status</code>, <code>bg_kill</code></td></tr>
+<tr><td><a href="interactive-shell.html">pi-interactive-shell</a></td><td>nicobailon</td><td>0.18.0</td><td><code>interactive_shell</code></td></tr>
+<tr><td><a href="lens.html">pi-lens</a></td><td>apmantza</td><td>4.7.0</td><td>12 agent tools (7 always + 5 lazy), incl. <code>pi_lens_activate_tools</code></td></tr>
+<tr><td><a href="harness-extensions.html">Harness-owned extensions</a></td><td>pi-harness</td><td>—</td><td>approval-gate (gate), benchmark-profiles, serving-model (<code>/serving</code>)</td></tr>
+<tr><td><a href="mcp.html">MCP tools</a></td><td>FreeCAD bridges</td><td>—</td><td>3 native MCP-client tools + FreeCAD servers (261 total)</td></tr></table>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>

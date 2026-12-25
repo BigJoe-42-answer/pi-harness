@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi core tools · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for Pi core tools in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html" class="active">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / Pi core</nav><h1>Pi core tools</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#core">The eight core tools</a></li><li><a href="#meta">codemode & tool_search</a></li><li><a href="#gated">Approval-gate coverage</a></li></ul></nav><div class="content">
+<p class="lede">Pi ships its own tools — no extension needed. Phase 0 measured exactly these: <code>bash/edit/find/grep/ls/powershell/read/write</code>, plus <code>codemode</code> and <code>tool_search</code> as surface managers.</p>
+<h2 id="core">The eight core tools</h2>
+<table><tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>bash</code></td><td>Run shell commands. <strong>Gated</strong> by approval-gate (all four triggers).</td></tr>
+<tr><td><code>powershell</code></td><td>Windows PowerShell execution; also a shell tool for the gate.</td></tr>
+<tr><td><code>read</code></td><td>Read a file (UTF-8 text). Local paths are exempt from the URL allowlist.</td></tr>
+<tr><td><code>write</code></td><td>Write/create a file. Tracked by pi-checkpoints.</td></tr>
+<tr><td><code>edit</code></td><td>Edit a file. Tracked by pi-checkpoints; pi-lens runs per-edit diagnostics after it.</td></tr>
+<tr><td><code>ls</code></td><td>List a directory.</td></tr>
+<tr><td><code>find</code></td><td>Find files by path pattern.</td></tr>
+<tr><td><code>grep</code></td><td>Search file contents.</td></tr></table>
+<h2 id="meta">codemode &amp; tool_search</h2>
+<ul><li><strong><code>codemode</code></strong> — runs JS scripts that call tools as typed data instead of text. With pi-subagents 0.91.0, codemode sessions declare only <code>subagent</code> + <code>subagent_wait</code> (~1.05k tokens); other subagent tools are called from scripts. Note: <code>codemode.mode=only</code> relocates declarations rather than removing them (measured: no token saving).</li>
+<li><strong><code>tool_search</code></strong> — loads deferred tools on demand (pi-subagents' 12 rarely-used tools, pi-lens' 5 situational tools). It adds ~267 tokens per request; a search loads up to 8 deferred tools at once. Caveat: <code>--tools</code>-excluded tools are <em>not</em> in the searchable pool.</li></ul>
+<h2 id="gated">Approval-gate coverage</h2>
+<p><code>bash</code> and <code>powershell</code> are shell tools for the gate. <code>read</code>/<code>write</code> are not URL-bearing, but destructive shell patterns are judged by cc-safety-net's parser, which also flags secret reads (<code>cat .env</code>, SSH keys) in shell commands.</p>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>

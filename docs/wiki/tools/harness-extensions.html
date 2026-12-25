@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness-owned extensions · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for Harness-owned extensions in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html" class="active">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / Harness-owned</nav><h1>Harness-owned extensions</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#gate">approval-gate</a></li><li><a href="#profiles">benchmark-profiles</a></li><li><a href="#serving">serving-model</a></li></ul></nav><div class="content">
+<p class="lede">The harness owns three extensions — they are <em>not</em> pi packages; the launcher loads them with <code>-e</code>. Two register no model tools; one registers a command.</p>
+<h2 id="gate">approval-gate</h2>
+<p>Registers <strong>no tool</strong> — it subscribes to <code>pi.on("tool_call")</code> and gates every shell command, URL-bearing call, and fetch-capable flag (see <a href="../approval-gate.html">Approval gate</a>). Files: <code>extensions/approval-gate/index.ts</code>, <code>gate.ts</code> (URL allowlist), <code>shell.ts</code> (quote-aware chain splitting, escalation detection), <code>missing-app.ts</code> (PATH availability). Uses cc-safety-net (<code>checkCommand</code>) as a library.</p>
+<h2 id="profiles">benchmark-profiles</h2>
+<p>Registers no tool — hooks <code>before_agent_start</code> and <code>before_provider_request</code>. Resolves per-model profiles from the <code>harness</code> settings block (prefix keys, field-by-field merge, context precedence), and injects <code>temperature</code> only for local providers (<code>llamacpp</code>/<code>ollama</code>/<code>lmstudio</code>/<code>strata</code>). See <a href="../profiles.html">Profiles</a>.</p>
+<h2 id="serving">serving-model</h2>
+<p>Registers the <code>/serving</code> command and a footer status. Queries the active provider's <code>/models</code> on session start, model switch, and after each turn (3 s timeout, 2 s refresh floor), showing <code>serving &lt;id&gt;</code> or <code>⚠ serving … ≠ &lt;configured&gt;</code> — because llamaswap can swap the served model underneath the configured id. OpenAI-compatible providers only.</p>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>

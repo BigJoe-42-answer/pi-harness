@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html" class="active">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Architecture</nav>
+<h1>Architecture</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#shape">Shape of the system</a></li><li><a href="#own">The three owned extensions</a></li><li><a href="#loading">How things load</a></li><li><a href="#principles">Design principles</a></li></ul></nav><div class="content">
+<h2 id="shape">Shape of the system</h2>
+<p>pi-harness sits <em>on top of</em> pi, in three layers:</p>
+<div class="diagram"><div class="layer"><strong>Your session</strong> — pi TUI, one model slot</div>
+<div class="layer"><strong>Harness-owned</strong> — approval-gate · benchmark-profiles · serving-model (loaded with <code>-e</code>)</div>
+<div class="layer"><strong>Community stack</strong> — 11 exact-pinned packages from <code>settings.json packages[]</code></div>
+<div class="layer"><strong>Local server</strong> — strata / llama.cpp (OpenAI-compatible, e.g. <code>http://192.168.40.112:8080/v1</code>) + SearXNG on <code>127.0.0.1:8888</code></div></div>
+<h2 id="own">The three owned extensions</h2>
+<table><tr><th>Extension</th><th>Job</th></tr>
+<tr><td><code>extensions/approval-gate</code></td><td>The <strong>one</strong> command-safety gate: four pause-and-ask triggers, fail-closed headless, session-scoped approvals, decision log. Uses cc-safety-net as a <em>library</em> (<code>checkCommand</code>), not as a pi package.</td></tr>
+<tr><td><code>extensions/benchmark-profiles</code></td><td>Per-model profile resolution: prefix-keyed <code>harness.model_profiles</code>, settings merge order, context-limit resolution, and <code>temperature</code> injection for local providers only.</td></tr>
+<tr><td><code>extensions/serving-model</code></td><td>Shows the model the local server <em>actually serves</em> in the footer (queries <code>/models</code>), warning on mismatch with the configured id — llamaswap can swap the served model underneath the footer.</td></tr></table>
+<p>See <a href="approval-gate.html">Approval gate</a> and <a href="profiles.html">Profiles</a> for the detail.</p>
+<h2 id="loading">How things load</h2>
+<ul><li><strong>Harness extensions</strong> are passed explicitly with <code>-e</code> by the launcher (they import cc-safety-net from the repo's <code>node_modules</code>, so pi runs with the repo as cwd).</li><li><strong>Community packages</strong> load automatically from the agent dir's <code>settings.json</code> <code>packages[]</code>.</li><li><strong>Skills</strong> are deployed to the agent dir's <code>skills/</code> and auto-discovered as user skills — prompt content, not tools.</li><li><strong>Config</strong> comes from <code>settings/*.example</code> materialised into the agent dir by <code>install.sh</code>.</li></ul>
+<h2 id="principles">Design principles</h2>
+<ul><li><strong>One extension per capability slot</strong> — conflicts are fail-loud.</li><li><strong>Explicit exact pins, nothing auto-loaded from a cwd.</strong></li><li><strong>Supply-chain discipline</strong> — <code>--ignore-scripts</code> everywhere, source review before first install, lockfile scan in CI.</li><li><strong>Local-first</strong> — background features that would spawn extra model requests are off by default on a single-slot server.</li></ul>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

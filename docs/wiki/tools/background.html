@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-background · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for pi-background in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html" class="active">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / pi-background</nav><h1>pi-background</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#tools">Three tools</a></li><li><a href="#notes">Notes</a></li></ul></nav><div class="content">
+<p class="lede"><code>pi-background@0.4.19</code> — long-running jobs that keep going while you work.</p>
+<h2 id="tools">Three tools</h2>
+<table><tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>bg_run</code></td><td>Start a background job.</td></tr>
+<tr><td><code>bg_status</code></td><td>Show how a job is doing and its latest output.</td></tr>
+<tr><td><code>bg_kill</code></td><td>Stop a job.</td></tr></table>
+<h2 id="notes">Notes</h2>
+<p>Jobs run with the same environment and sandbox as pi's own shell commands, and stop when you close pi. <code>bg_run</code> and <code>interactive_shell</code> are shell tools for approval-gate (added after a live TUI test showed an ungated re-route through <code>interactive_shell</code> skipping all four triggers).</p>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>

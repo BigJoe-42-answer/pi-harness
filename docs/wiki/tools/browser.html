@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-agent-browser-native · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for pi-agent-browser-native in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html" class="active">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / pi-agent-browser-native</nav><h1>pi-agent-browser-native</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#tool">agent_browser</a></li><li><a href="#search">agent_browser_web_search</a></li><li><a href="#harness">Harness notes & the gate gap</a></li></ul></nav><div class="content">
+<p class="lede"><code>pi-agent-browser-native@0.9.92</code> drives a real Chromium via the separately installed <code>agent-browser</code> CLI (0.45.1, installed <code>--ignore-scripts</code> to <code>~/.local</code>). Phase 2 smoke test passed end-to-end: <code>open</code> + <code>get title</code> returned “Example Domain” from the browser.</p>
+<h2 id="tool">agent_browser</h2>
+<p>Run browser commands (e.g. <code>["open", "https://example.com"]</code>, <code>["get", "title"]</code>, snapshots, screenshots), returning page state and saving large results to disk. The CLI self-links its platform binary on first run; set <code>PI_AGENT_BROWSER_BIN</code> if the CLI isn't found. <code>agent-browser doctor</code> verifies the setup (it reused the existing Playwright Chromium in Phase 2 — no download, no sudo).</p>
+<h2 id="search">agent_browser_web_search</h2>
+<p>Browser-based web search, enabled by <code>EXA_API_KEY</code> or <code>BRAVE_API_KEY</code>. Provider is chosen before the query and is not switched after an error.</p>
+<h2 id="harness">Harness notes &amp; the gate gap</h2>
+<div class="callout warn"><strong>Approval-gate cannot see browser-internal navigation</strong> — clicks, JS/meta redirects, and form submits happen inside Chromium; neither pi nor the CLI exposes a request-interception hook (verified 2026-12-18). Treat browser sessions as trusted-navigation contexts, or add a network-layer boundary. The <code>browserRequestAllowed</code> decision logic exists in <code>extensions/approval-gate/gate.ts</code>, ready to wire if a hook appears.</div>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>

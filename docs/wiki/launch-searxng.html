@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher & SearXNG · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html" class="active">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Launcher & SearXNG</nav>
+<h1>Launcher & SearXNG</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#launcher">The launcher</a></li><li><a href="#searxng">Session-scoped SearXNG</a></li><li><a href="#desktop">Desktop launcher</a></li></ul></nav><div class="content">
+<h2 id="launcher">The launcher</h2>
+<p><code>launch/start-pi-harness.sh</code> is the shared entry point behind the Desktop entries. It sets the agent dir and web-search env, sources the strata key (<code>STRATA_KEY_FILE</code> or <code>~/.config/strata/key</code>), manages SearXNG, then execs pi from the repo with the three harness extensions via <code>-e</code>. Arguments pass through to pi. The <code>&lt;&amp;0</code> stdin guard is load-bearing: without it a background job's stdin comes from <code>/dev/null</code> and the TUI sees immediate EOF and closes.</p>
+<h2 id="searxng">Session-scoped SearXNG</h2>
+<ul><li><strong>Reuse first:</strong> if anything already answers at <code>127.0.0.1:8888</code> (another session, or little-coder's <code>lc-searxng</code>), reuse it — no port fight.</li>
+<li><strong>Start if needed:</strong> <code>systemctl --user start --no-block</code> of the quadlet unit <code>pi-harness-searxng</code> (image pinned by date-commit tag, never <code>latest</code>), polling up to 15 s.</li>
+<li><strong>Never block a session:</strong> if SearXNG never comes up, warn and continue — <code>web_search</code> falls back to DuckDuckGo.</li>
+<li><strong>Stop when the last session exits</strong> — guarded by a real-session process check, so two windows sharing one container don't cut each other off.</li>
+<li><strong>Loopback only</strong> (<code>127.0.0.1:8888</code>, 512 MB / 2 CPU caps); no <code>[Install]</code>, no auto-restart.</li>
+<li><strong>The 91-second freeze fix:</strong> the quadlet's <code>podman-user-wait-network-online</code> dependency used to stall cold starts for the full 90 s default. <code>install.sh --searxng</code> drops an override capping it at 2 s and the launcher starts with <code>--no-block</code> — cold start ≈ 3 s.</li></ul>
+<p><code>install.sh --searxng</code> also generates <code>~/.config/pi-harness/searxng/settings.yml</code> once (mode 600, random secret key, JSON format enabled, limiter off for loopback) and never overwrites it.</p>
+<h2 id="desktop">Desktop launcher</h2>
+<p><code>install.sh --desktop</code> installs the icon and <code>.desktop</code> entries to both <code>~/Desktop</code> and the application menu, substituting the actual checkout path (via Python, not sed, so paths containing <code>&</code> or <code>|</code> are safe).</p>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

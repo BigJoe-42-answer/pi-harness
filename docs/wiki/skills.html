@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skills · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html" class="active">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Skills</nav>
+<h1>Skills</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#what">What skills are</a></li><li><a href="#research">research-workflow</a></li><li><a href="#benchmark">benchmark-reproduction</a></li></ul></nav><div class="content">
+<h2 id="what">What skills are</h2>
+<p>Skills are <strong>pi-native Agent Skills</strong> — prompt content (name, description, path in the system prompt; full text loads on demand), <strong>not</strong> tools, so they don't change the tool count. The repo's <code>skills/</code> is the versioned source; <code>install.sh</code> deploys it to the agent dir's <code>skills/</code>, where pi auto-discovers them as user skills. Put custom skills in the repo's <code>skills/</code>, not the agent dir.</p>
+<h2 id="research">research-workflow</h2>
+<p>Evidence-first research: decompose the question into unknowns, gather one unknown at a time (web search → fetch the authoritative page; <code>agent_browser</code> for JS-rendered pages; local <code>read</code>/<code>grep</code>/<code>glob</code> when the answer is in the workspace), cite URL + verbatim snippet as you go, verify claim-by-claim before answering, and stop with <strong>"insufficient evidence"</strong> rather than guessing. Anti-pattern: answering from memory when facts must be current.</p>
+<h2 id="benchmark">benchmark-reproduction</h2>
+<p>Methodology for running coding-agent benchmarks reproducibly and reporting honestly: pin the environment (model id, quantisation, runtime, serving parameters, harness commit, hardware), guard inference-runner stability (idle-unload and mid-run replacement can silently corrupt a run — mark contaminated runs and discard them), sandbox the tests under test, run more than once and report mean ± spread with a deterministic-vs-flaky split, and distinguish model capability from scaffold effects.</p>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

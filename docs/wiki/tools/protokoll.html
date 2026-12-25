@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-protokoll · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for pi-protokoll in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html" class="active">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / pi-protokoll</nav><h1>pi-protokoll</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#mechanism">How compaction works</a></li><li><a href="#tools">The three lookup tools</a></li><li><a href="#commands">Slash commands</a></li><li><a href="#measured">Measured in Phase 2</a></li></ul></nav><div class="content">
+<p class="lede"><code>pi-protokoll@0.9.14</code> — the harness's one compaction engine. Instead of summarising, it keeps a running per-turn <code>&lt;protocol&gt;</code> block and folds old turns at compaction time. Purpose-built for local models.</p>
+<h2 id="mechanism">How compaction works</h2>
+<p>Pi fires threshold auto-compaction (<code>context &gt; contextWindow − reserveTokens</code>, default reserve 16,384); protokoll hooks <code>session_before_compact</code> and takes over (<code>outcome: "protocol"</code>). When turns already carry protocol blocks (inline mode), compaction assembles from existing blocks — a 2 ms fast path in Phase 2. If something fails or the result wouldn't free enough space, it steps back and pi compacts its own way; the chat never blocks.</p>
+<h2 id="tools">The three lookup tools</h2>
+<table><tr><th>Tool</th><th>What it returns</th></tr>
+<tr><td><code>protocol_read</code></td><td>Full stored protocols plus your message, e.g. <code>"12, 40-44"</code>.</td></tr>
+<tr><td><code>protocol_search</code></td><td>Find turns by keywords (tags count double).</td></tr>
+<tr><td><code>protocol_turn</code></td><td>The original transcript of one turn.</td></tr></table>
+<h2 id="commands">Slash commands</h2>
+<p><code>/protokoll stats</code> (per-compaction numbers, lookup usage), <code>/protokoll recall</code> (measures what the summary still knows), <code>/protokoll on|off</code> (soft off keeps the prompt/tool list byte-identical so the prefix cache survives; <code>off --strip</code> hard-unregisters the tools), <code>/protokoll repair</code> (writes protocols for older turns).</p>
+<h2 id="measured">Measured in Phase 2</h2>
+<p>Single-turn: 38,739 → 33,746 tokens (−12.9%) in 4,450 ms (model calls for record-progress + review-rules). Four-turn: 39,275 → 34,319 (−12.6%) in 2 ms fast path. The ~17.3k system prompt is the fixed compaction floor; the conversation-portion reduction was ~23%.</p>
+<p>Config: <code>protokoll.json</code> — <code>enabled: true</code>, <code>compaction: "protocol"</code>, <code>auxiliaryModel: ""</code> (session model), <code>inline: true</code>, <code>followUp: true</code> (keeps protocol blocks existing — compaction integrity depends on them).</p>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>
