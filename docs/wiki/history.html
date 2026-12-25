@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History & phases · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html" class="active">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / History & phases</nav>
+<h1>History & phases</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#phases">Phases 0–3</a></li><li><a href="#remediation">§11 remediation</a></li><li><a href="#now">Where it stands</a></li></ul></nav><div class="content">
+<h2 id="phases">Phases 0–3 (all 2026-12-18, except later fixes)</h2>
+<table><tr><th>Phase</th><th>What landed</th><th>Headline evidence</th></tr>
+<tr><td>0 — Spike</td><td>pi installs &amp; runs; delegation; SearXNG search; safety-net blocks; sudo pause-and-ask; browser decision.</td><td>23 tools, no conflicts; <code>rm -rf /</code> and secret reads denied.</td></tr>
+<tr><td>1 — MVP</td><td>approval-gate + benchmark-profiles, launcher, idempotent installer.</td><td>62 tests; all four §4.1 triggers logged; cold-start ≈ 5.1k.</td></tr>
+<tr><td>2 — Full stack</td><td>11 packages, one per slot; local/frontier profile split; lens/LSP bake-off; skills.</td><td>46 tools, 69/69 tests; lens won 8/9 vs 7/9; two exclusions with evidence.</td></tr>
+<tr><td>3 — Hardening</td><td>Typecheck gate, vitest, CI, pinning policy, README.</td><td>69/69 on vitest; 206/206 lockfile entries with resolved+integrity.</td></tr></table>
+<p>Full reports live in <code>reports/</code> and <code>spike/reports/phase0-spike-report.md</code>; <code>PLAN.md</code> §8 is the roadmap with results.</p>
+<h2 id="remediation">§11 code-quality remediation</h2>
+<p>After Phase 3, a code-quality and security review (25 findings, 8 work packages) was implemented — hardening the gate's quote-aware parsing, fail-closed behaviour, bounded session approvals, absolute-path log handling, and live-TUI fixes (functions/aliases no longer flagged as missing apps, heredoc bodies stripped, path-qualified binaries resolved). A separate standing review, <code>CHECK_PLAN.md</code>, dispositioned redundancy / staleness / alternatives findings (read-only until dispositioned).</p>
+<h2 id="now">Where it stands</h2>
+<p>At commit <code>4907c0a</code> (2026-12-22): 66 non-MCP tools, 111/111 tests, typecheck green, CI defined, and the launcher's 91-second startup freeze fixed. Benchmark <em>reproduction</em> against little-coder baselines is recorded but deferred on verified environmental blockers (single-slot strata, no Docker/polyglot corpus) — no deltas are fabricated. See <a href="faq.html">FAQ &amp; limitations</a>.</p>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community stack · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html" class="active">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Community stack</nav>
+<h1>Community stack</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#table">The 11 pinned packages</a></li><li><a href="#excluded">Deliberately excluded</a></li><li><a href="#notes">Configuration notes</a></li></ul></nav><div class="content">
+<p class="lede">Eleven maintained community packages fill eleven capability slots — <strong>one per slot</strong>, exact-pinned in both <code>settings/settings.json.example</code> and <code>install.sh</code>. Versions below are the live pins at commit <code>4907c0a</code>.</p>
+<h2 id="table">The 11 pinned packages</h2>
+<table><tr><th>Slot</th><th>Package</th><th>Pin</th><th>What it adds</th></tr>
+<tr><td>Sub-agents</td><td><code>pi-subagents</code></td><td><code>0.91.0</code></td><td>Delegation to child agents (23 subagent-family tools).</td></tr>
+<tr><td>Web fetch/search</td><td><code>pi-web-access</code></td><td><code>0.49.0</code></td><td>Search (SearXNG-first, DuckDuckGo fallback) and fetching.</td></tr>
+<tr><td>Browser</td><td><code>pi-agent-browser-native</code></td><td><code>0.9.92</code></td><td>Real browser automation via the <code>agent-browser</code> CLI.</td></tr>
+<tr><td>Compaction</td><td><code>pi-protokoll</code></td><td><code>0.9.14</code></td><td>Protocol-based tiered compaction — the one compaction engine.</td></tr>
+<tr><td>Memory</td><td><code>pi-hermes-memory</code></td><td><code>0.14.2</code></td><td>Cross-session memory + FTS5 session search.</td></tr>
+<tr><td>Todo</td><td><code>@juicesharp/rpiv-todo</code></td><td><code>2.16.0</code></td><td>Task tracking.</td></tr>
+<tr><td>Plan mode</td><td><code>@narumitw/pi-plan-mode</code></td><td><code>0.68.0</code></td><td>Planning before execution.</td></tr>
+<tr><td>Checkpoints</td><td><code>pi-checkpoints</code></td><td><code>0.1.1</code></td><td>Restore points for the session.</td></tr>
+<tr><td>Background jobs</td><td><code>pi-background</code></td><td><code>0.4.19</code></td><td>Long-running jobs in the background.</td></tr>
+<tr><td>Interactive shell</td><td><code>pi-interactive-shell</code></td><td><code>0.18.0</code></td><td>A persistent interactive shell.</td></tr>
+<tr><td>Code intelligence</td><td><code>pi-lens</code></td><td><code>4.7.0</code></td><td>Symbols, LSP navigation, AST search, diagnostics.</td></tr></table>
+<h2 id="excluded">Deliberately excluded (with evidence)</h2>
+<ul><li><strong>pi-session-recall</strong> — its <code>session_search</code> hard-collides with pi-hermes-memory's; pi aborts the whole session on a tool-name conflict. Hermes's FTS5 <code>session_search</code> covers the slot.</li><li><strong>pi-lsp</strong> — lost the lens/LSP bake-off (7/9 vs 8/9 planted-error recall) and needs BYO-server setup; pi-lens self-manages TypeScript / Pyright / clang.</li></ul>
+<h2 id="notes">Configuration notes</h2>
+<ul><li><strong>pi-protokoll</strong> (<code>protokoll.json</code>): <code>compaction: "protocol"</code>, session model as auxiliary, follow-up requests kept so protocol blocks exist.</li><li><strong>pi-hermes-memory</strong> (<code>hermes-memory-config.json</code>): background review and correction detection are <strong>off</strong> on the local profile (they spawn child requests on a one-slot server); explicit memory tools stay active. Flip them on for a frontier profile.</li><li><strong>pi-lens</strong> (<code>extensions/pi-lens.json</code>): a few heavy tools (<code>ast_grep_replace</code>, <code>module_report</code>, …) are disabled by default.</li></ul>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

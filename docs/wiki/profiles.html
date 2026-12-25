@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local vs frontier profiles · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html" class="active">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Local vs frontier profiles</nav>
+<h1>Local vs frontier profiles</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#local">Local profile</a></li><li><a href="#frontier">Frontier profile</a></li><li><a href="#how">How profiles resolve</a></li></ul></nav><div class="content">
+<p class="lede">One installed stack, two documented profiles. The split lives in the <code>harness</code> block of <code>settings.json</code>, resolved per-model by <code>benchmark-profiles</code>.</p>
+<h2 id="local">Local profile — the default</h2>
+<table><tr><th>Concern</th><th>Setting</th><th>Why</th></tr>
+<tr><td>Provider / model</td><td><code>strata</code> — <code>qwen4-35b-a3b-ud-q6_k_xl</code></td><td>llama.cpp at <code>http://192.168.40.112:8080/v1</code>; 262,144 context; <strong>exactly one slot</strong>.</td></tr>
+<tr><td>Temperature</td><td><code>0.2</code> (set)</td><td>Local servers accept it; conservative coding default.</td></tr>
+<tr><td>Compaction</td><td>pi-protokoll, <code>protocol</code></td><td>Protocol-based, purpose-built for local models; one engine per profile.</td></tr>
+<tr><td>Memory background</td><td><code>reviewEnabled:false</code>, <code>correctionDetection:false</code></td><td>Both spawn child requests on the session model; on one slot they queue behind the user's turn.</td></tr>
+<tr><td>Thinking</td><td>pi native levels (<code>Shift+Tab</code> / <code>--thinking</code>)</td><td>Model is <code>reasoning:true</code>; no profile override.</td></tr></table>
+<h2 id="frontier">Frontier profile</h2>
+<table><tr><th>Concern</th><th>Setting</th><th>Why</th></tr>
+<tr><td>Providers</td><td><code>anthropic/*</code>, <code>openai/*</code></td><td>Template entries in <code>model_profiles</code>.</td></tr>
+<tr><td>Temperature</td><td><strong>Must not be set</strong></td><td>Hosted reasoning models hard-reject it with a 400. Injection is also gated by <code>providerAcceptsTemperature</code> — enforced twice.</td></tr>
+<tr><td>Memory background</td><td>May enable review/correction</td><td>A frontier model can absorb background requests; this is a <strong>manual switch</strong> (hermes config is global, not per-model).</td></tr></table>
+<p>To switch: add frontier credentials, set <code>defaultProvider</code>/<code>defaultModel</code>, fill the frontier <code>model_profiles</code> entry (no temperature), flip hermes config on, then re-run the tool-surface dump and cold-start measurement.</p>
+<h2 id="how">How profiles resolve</h2>
+<ul><li>Keys are <strong>prefixes</strong>, not globs: <code>strata/</code> matches every strata model. Matching is separator-insensitive (<code>:</code> ↔ <code>-</code>).</li><li>Settings merge <strong>field-by-field per profile</strong>, agent-dir first, XDG config-home second — a partial user profile cannot accidentally drop the rest.</li><li>Context precedence: existing value set by another extension → profile <code>context_limit</code> → model's registered <code>contextWindow</code> → 32,768 fallback.</li><li><code>temperature</code> is injected only for providers in the accept list (<code>llamacpp</code>, <code>ollama</code>, <code>lmstudio</code>, <code>strata</code>; overridable via <code>PI_HARNESS_TEMPERATURE_PROVIDERS</code>).</li><li><code>PI_HARNESS_BENCHMARK</code> selects <code>benchmark_overrides</code> for a profile.</li></ul>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

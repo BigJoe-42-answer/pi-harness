@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approval gate · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html" class="active">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Approval gate</nav>
+<h1>Approval gate</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#contract">The contract</a></li><li><a href="#triggers">The four triggers</a></li><li><a href="#modes">Modes & fail-closed</a></li><li><a href="#log">Decision log</a></li><li><a href="#limits">What it cannot see</a></li></ul></nav><div class="content">
+<p class="lede">The approval gate is the harness's <strong>single pause-and-ask safety gate</strong> (PLAN §4.1). When a command, tool call, or URL is denied, sudo/root is needed, or an application is unavailable, the harness <strong>pauses and asks</strong> — it never silently works around the block, retries through another interpreter, or guesses.</p>
+<h2 id="contract">The contract</h2>
+<p>Refusal messages are written to <em>change behaviour</em>: each names what is refused and why, and forbids re-routing the same effect through another interpreter or tool — otherwise the model re-issues the call a different way and the user never sees an ask. A denial is an answer.</p>
+<h2 id="triggers">The four triggers</h2>
+<table><tr><th>#</th><th>Trigger</th><th>What happens</th></tr>
+<tr><td>1</td><td><strong>Denied</strong></td><td>cc-safety-net's <code>checkCommand</code> flags a destructive command (e.g. <code>rm -rf /</code>, secret reads). The gate converts the hard-block into a pause-and-ask.</td></tr>
+<tr><td>2</td><td><strong>sudo / escalation</strong></td><td><code>sudo</code>, <code>doas</code>, <code>pkexec</code>, <code>su</code> — including hidden inside <code>sh -c</code>, <code>python3 -c</code>, <code>env</code>/<code>xargs</code> wrappers, <code>find -exec</code>, and command substitution. Detection is quote-aware and best-effort.</td></tr>
+<tr><td>3</td><td><strong>Missing application</strong></td><td>A leading binary is not on <code>PATH</code> (shell builtins and self-defined functions/aliases are excluded). The user chooses <em>work around</em> or <em>I'll install it myself</em>.</td></tr>
+<tr><td>4</td><td><strong>URL allowlist</strong></td><td>Every URL a tool names in its input (<code>url</code> / <code>urls[]</code>), every URL inside a shell command, and fetch-capable flags (<code>includeContent</code> / <code>fetchContent</code>) are judged against <code>url-whitelist.json</code>.</td></tr></table>
+<h2 id="modes">Modes &amp; fail-closed</h2>
+<ul><li><strong>TUI:</strong> <code>ctx.ui.confirm</code> / <code>ctx.ui.select</code> pause-and-ask.</li><li><strong>Headless / subagent / no UI:</strong> every trigger <strong>fails closed</strong> — blocks with an instructive reason.</li><li><strong>URL gate modes:</strong> <code>ask</code> (default), <code>block</code> (refuse without asking), <code>off</code>. Env overrides: <code>PI_HARNESS_URL_GATE</code>, <code>PI_HARNESS_URL_WHITELIST</code>.</li><li><strong>If cc-safety-net fails to load:</strong> every shell command is blocked for the session (fail closed; there is deliberately no env opt-out).</li><li><strong>Approvals are session-scoped</strong> (approved commands / hosts, capped at 500 commands) and never persisted.</li></ul>
+<h2 id="log">Decision log</h2>
+<p>Every trigger event (ask, approval, denial, fail-closed block) is appended as one JSON line to <code>approval-gate-decisions.log</code> in the agent dir (override with the absolute path <code>PI_HARNESS_GATE_LOG</code>), so gate behaviour and false positives can be mined after the fact.</p>
+<h2 id="limits">What it cannot see</h2>
+<div class="callout warn">It is a <strong>tool-layer</strong> gate, not a network boundary. It cannot see browser-internal navigation (clicks, JS/meta redirects, form submits inside Chromium), scripts' own HTTP calls, <code>npm install</code> registry traffic, redirect hops (<code>curl -L</code>), or the SearXNG endpoint in <code>web-search.json</code>. cc-safety-net is a command <em>parser</em>, not a sandbox; for untrusted repos the opt-in OS backstop is <code>pi-sandbox</code>. The <code>browserRequestAllowed</code> decision logic exists and is ready to wire if a browser hook ever appears.</div>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

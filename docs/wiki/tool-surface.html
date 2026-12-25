@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool surface · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html" class="active">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tool surface</nav>
+<h1>Tool surface</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#count">The count</a></li><li><a href="#families">Tool families</a></li><li><a href="#verify">How to verify</a></li></ul></nav><div class="content">
+<h2 id="count">The count</h2>
+<p><strong>66 non-MCP tools, no conflicts</strong> on pi 1.11.0 / Node 26 — 63 from the pinned stack plus 3 native MCP-client tools once <code>mcp.json</code> is materialised (261 total with the FreeCAD MCP servers). pi-subagents 0.91.0 declares 23 subagent-family tools. Cold-start is ≈ 17.7k prompt tokens (6.8% of the 262k window; the earlier ≤10k guideline was retired as predating the full stack).</p>
+<h2 id="families">Tool families</h2>
+<table><tr><th>Family</th><th>Examples</th></tr>
+<tr><td>Files</td><td><code>read</code>, <code>write</code>, <code>edit</code>, <code>ls</code>, <code>find</code>, <code>grep</code></td></tr>
+<tr><td>Shell</td><td><code>bash</code>, <code>powershell</code>, <code>interactive_shell</code></td></tr>
+<tr><td>Web</td><td><code>web_search</code>, <code>fetch_content</code>, <code>get_search_content</code>, <code>agent_browser</code></td></tr>
+<tr><td>Code intelligence</td><td>pi-lens: <code>read_symbol</code>, <code>symbol_search</code>, <code>lsp_navigation</code>, <code>lens_diagnostics</code>, <code>ast_grep_search</code></td></tr>
+<tr><td>Memory</td><td><code>memory_*</code>, <code>session_search</code>, <code>protocol_*</code></td></tr>
+<tr><td>Workflow</td><td>Sub-agents, todo, plan-mode, checkpoints, background jobs, <code>skill_manage</code>, <code>tool_search</code></td></tr></table>
+<h2 id="subwiki">Sub-wiki: one page per tool family</h2>
+<p>Every tool family has a dedicated sub-wiki page with the names registered by the pinned version, key parameters, and harness notes — start at the <a href="tools/index.html">Tools index</a>.</p>
+<table><tr><th>Family</th><th>Sub-wiki</th><th>Headline tools</th></tr>
+<tr><td>Pi core</td><td><a href="tools/native.html">native</a></td><td>read/write/edit/ls/find/grep/bash/powershell + codemode, tool_search</td></tr>
+<tr><td>Sub-agents</td><td><a href="tools/subagents.html">subagents</a></td><td>subagent, subagent_status, subagent_workflow, + 12 deferred</td></tr>
+<tr><td>Web</td><td><a href="tools/web-access.html">web-access</a></td><td>web_search, fetch_content, get_search_content, source_check</td></tr>
+<tr><td>Browser</td><td><a href="tools/browser.html">browser</a></td><td>agent_browser, agent_browser_web_search</td></tr>
+<tr><td>Compaction</td><td><a href="tools/protokoll.html">protokoll</a></td><td>protocol_read/search/turn</td></tr>
+<tr><td>Memory</td><td><a href="tools/hermes-memory.html">hermes-memory</a></td><td>memory_add/replace/remove/search, session_search, skill_manage</td></tr>
+<tr><td>Todo / Plan / Checkpoints / Background / Shell</td><td><a href="tools/todo.html">todo</a> · <a href="tools/plan-mode.html">plan-mode</a> · <a href="tools/checkpoints.html">checkpoints</a> · <a href="tools/background.html">background</a> · <a href="tools/interactive-shell.html">interactive-shell</a></td><td>todo, plan_mode_question/complete, bg_run/status/kill, interactive_shell</td></tr>
+<tr><td>Code intelligence</td><td><a href="tools/lens.html">lens</a></td><td>lens_diagnostics, symbol_search, lsp_navigation, ast_grep_search</td></tr>
+<tr><td>Harness-owned</td><td><a href="tools/harness-extensions.html">harness-extensions</a></td><td>approval-gate, benchmark-profiles, /serving</td></tr>
+<tr><td>MCP</td><td><a href="tools/mcp.html">mcp</a></td><td>FreeCAD neka + robust bridges</td></tr></table>
+<h2 id="verify">How to verify</h2>
+<p>Do <strong>not</strong> trust the model to list its own tools (small-model self-reports are unreliable). Use the deterministic <code>getAllTools()</code> dump:</p>
+<pre><code>PI_CODING_AGENT_DIR=~/.config/pi-harness/agent ./node_modules/.bin/pi   -e ./extensions/approval-gate/index.ts -e ./extensions/benchmark-profiles/index.ts   -e ./spike/extensions/dump-tools.ts -p "Reply with exactly: OK"</code></pre>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

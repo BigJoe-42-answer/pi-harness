@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security & pinning · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html" class="active">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Security & pinning</nav>
+<h1>Security & pinning</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#pins">Exact pins</a></li><li><a href="#install">Install-time posture</a></li><li><a href="#ci">CI supply-chain scan</a></li><li><a href="#backstops">Runtime backstops</a></li></ul></nav><div class="content">
+<p class="lede">Community pi packages run with full user permissions — they are extensions inside the agent. Pinning and supply-chain discipline are the boundary, and the approval gate is the runtime backstop.</p>
+<h2 id="pins">Exact pins</h2>
+<ul><li>Every community package is pinned exactly (<code>npm:pi-lens@4.7.0</code>, not <code>^4</code> or <code>latest</code>) in <strong>two places that must stay in sync</strong>: <code>settings/settings.json.example</code> <code>packages[]</code> and <code>install.sh</code> <code>PACKAGES[]</code>.</li><li>pi itself and dev tooling (<code>typescript</code>, <code>vitest</code>) are exact-pinned too; the lockfile pins the full tree.</li><li>Bump a pin <strong>only after reading its changelog</strong>; the regression suite (<code>npm test</code> + typecheck) must stay green, and the tool-surface dump must still show no conflicts.</li><li>The SearXNG image is pinned the same way (date-commit tag + digest), never <code>latest</code>.</li></ul>
+<h2 id="install">Install-time posture</h2>
+<ul><li><strong><code>--ignore-scripts</code> everywhere</strong> — no lifecycle script runs without an explicit, reviewed decision.</li><li><strong>Source review before first install</strong> of any new package (lifecycle scripts, <code>child_process</code>/network use, native binaries). All Phase-2 candidates were reviewed this way.</li></ul>
+<h2 id="ci">CI supply-chain scan</h2>
+<p><code>.github/workflows/npmscan.yml</code> runs the commit-pinned <code>NPMscan/npmscan-action</code> (v1.4.1) on PRs touching <code>package.json</code>/<code>package-lock.json</code>, flagging new install scripts, swapped tarballs, <code>overrides</code> changes, and vulnerabilities. It runs in <strong>warn mode</strong> by design — findings comment on the PR but do not block the merge; flip <code>fail-on-error: true</code> to make it a hard gate. Locally, <code>scripts/ci.sh</code> adds a lockfile-integrity guard (every entry must carry <code>resolved</code> + <code>integrity</code>).</p>
+<h2 id="backstops">Runtime backstops</h2>
+<p>cc-safety-net parses destructive commands; approval-gate asks instead of hard-blocking; the URL gate judges the endpoint actually dialed and fails closed on unlisted hosts. None of these is a sandbox — for untrusted repos, the opt-in OS-level backstop is <code>pi-sandbox</code>. See the stated gaps on the <a href="approval-gate.html">Approval gate</a> page.</p>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ & limitations · pi-harness Wiki</title><link rel="stylesheet" href="style.css">
+<meta name="description" content="Wiki-style guide to pi-harness, a pinned pi coding harness built on community extensions.">
+</head><body>
+<header class="topbar"><a class="logo" href="index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="index.html">Home</a><a href="architecture.html">Architecture</a><a href="approval-gate.html">Safety</a><a href="getting-started.html">Install</a><a href="faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Start</h3>
+<a href="index.html">Home</a>
+<a href="getting-started.html">Getting started</a>
+<a href="architecture.html">Architecture</a>
+</div>
+<div class="nav-group"><h3>Features</h3>
+<a href="approval-gate.html">Approval gate</a>
+<a href="community-stack.html">Community stack</a>
+<a href="profiles.html">Local vs frontier profiles</a>
+<a href="tool-surface.html">Tool surface</a>
+<a href="skills.html">Skills</a>
+<a href="configuration.html">Configuration</a>
+</div>
+<div class="nav-group"><h3>Operations</h3>
+<a href="launch-searxng.html">Launcher & SearXNG</a>
+<a href="security-pinning.html">Security & pinning</a>
+<a href="testing-ci.html">Testing & CI</a>
+</div>
+<div class="nav-group"><h3>Tools</h3>
+<a href="tools/index.html">Tools index</a>
+<a href="tools/native.html">Pi core</a>
+<a href="tools/subagents.html">pi-subagents</a>
+<a href="tools/web-access.html">pi-web-access</a>
+<a href="tools/browser.html">pi-agent-browser-native</a>
+<a href="tools/protokoll.html">pi-protokoll</a>
+<a href="tools/hermes-memory.html">pi-hermes-memory</a>
+<a href="tools/lens.html">pi-lens</a>
+<a href="tools/mcp.html">MCP tools</a>
+</div>
+<div class="nav-group"><h3>Background</h3>
+<a href="history.html">History & phases</a>
+<a href="faq.html" class="active">FAQ & limitations</a>
+</div></nav>
+<div class="side-note"><strong>Snapshot</strong><br>Repo commit <code>4907c0a</code><br>pi 1.11.0 · Node ≥ 22.19<br>111/111 tests</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / FAQ & limitations</nav>
+<h1>FAQ & limitations</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#fork">Is it a pi fork?</a></li><li><a href="#local">Does it need a local model?</a></li><li><a href="#security">Is the gate a sandbox?</a></li><li><a href="#limits">Known limits</a></li><li><a href="#mcp">Does it use MCP?</a></li></ul></nav><div class="content">
+<h2 id="fork">Is it a pi fork?</h2>
+<p>No. pi stays unmodified (no patching). pi-harness is an explicit, exact-pinned composition of community packages, three harness-owned extensions, config, and an installer.</p>
+<h2 id="local">Does it need a local model?</h2>
+<p>The default profile is local (strata / llama.cpp, one slot), but frontier profiles (<code>anthropic/*</code>, <code>openai/*</code>) are documented; the profile split mainly concerns <code>temperature</code> and background memory review.</p>
+<h2 id="security">Is the approval gate a sandbox?</h2>
+<p>No. It is a tool-layer pause-and-ask gate. cc-safety-net is a command <em>parser</em>. Browser-internal navigation, script traffic, <code>npm install</code> registry traffic, redirect hops, and the SearXNG endpoint are stated gaps. For untrusted repos, use the opt-in <code>pi-sandbox</code> OS backstop.</p>
+<h2 id="limits">Known limits</h2>
+<ul><li>Escalation / missing-app detection is <strong>best-effort</strong> (exotic re-routes can slip past); cc-safety-net is the backstop for destructive commands.</li><li>Cold-start ≈ 17.7k prompt tokens — accepted by decision (6.8% of the window), not a guideline failure.</li><li>Benchmark reproduction is deferred on environmental blockers; baselines are recorded, no pi-harness deltas yet.</li><li>Frontier verification was blocked in the spike by missing API credentials; the profile split is documented and regression-tested regardless.</li></ul>
+<h2 id="mcp">Does it use MCP?</h2>
+<p>Yes, optionally: <code>mcp.json</code> registers two FreeCAD MCP bridges (neka and robust), adding 3 native MCP-client tools and bringing the total to 261 with the FreeCAD servers. Drop either entry if you want only one.</p>
+</div>
+<footer class="pagefoot">Generated from the public pi-harness repository (README, PLAN.md, reports, extensions, settings). Pins shown are the live <code>settings/settings.json.example</code> / <code>install.sh</code> values; if the repo moves, re-check there. pi itself is unmodified — pi-harness is a composition, not a fork.</footer>
+</main></div></body></html>

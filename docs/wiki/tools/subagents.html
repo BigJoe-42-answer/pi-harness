@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-subagents · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for pi-subagents in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html" class="active">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / pi-subagents</nav><h1>pi-subagents</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#core">Nine always-declared tools</a></li><li><a href="#deferred">Twelve deferred tools</a></li><li><a href="#agents">Builtin agents</a></li><li><a href="#harness">Harness notes</a></li></ul></nav><div class="content">
+<p class="lede"><code>pi-subagents@0.91.0</code> — delegation to child Pi sessions. 0.91 replaced the single <code>subagent</code> tool of 0.90 with nine small tools (~2,300 tokens/request on Claude, measured) plus deferred tools loaded via <code>tool_search</code>. Parent session is the orchestrator; children are focused, cold-start sessions.</p>
+<h2 id="core">Nine always-declared tools</h2>
+<table><tr><th>Tool</th><th>What it does</th><th>Key parameters</th></tr>
+<tr><td><code>subagent</code></td><td>Start one child (<code>agent</code> + <code>task</code>) or several in parallel (<code>tasks</code>). Background runs wake the parent on completion.</td><td><code>agent, task/tasks, cwd, model, context (fresh|fork), worktree, timeoutMs, async</code></td></tr>
+<tr><td><code>subagent_agents</code></td><td>List launchable agents, or describe one.</td><td><code>agent, search</code></td></tr>
+<tr><td><code>subagent_status</code></td><td>Show runs and child questions, or one run by id/prefix.</td><td><code>id</code></td></tr>
+<tr><td><code>subagent_steer</code></td><td>Redirect a running run (finished runs take <code>subagent_resume</code>).</td><td><code>id, message</code></td></tr>
+<tr><td><code>subagent_resume</code></td><td>Continue a finished/paused run; use the new id thereafter.</td><td><code>id, message</code></td></tr>
+<tr><td><code>subagent_stop</code></td><td>End runs; <code>interrupt</code> pauses them for resume.</td><td><code>id, interrupt</code></td></tr>
+<tr><td><code>subagent_wait</code></td><td>Block until runs finish — only when this turn needs the result.</td><td><code>ids</code></td></tr>
+<tr><td><code>subagent_reply</code></td><td>Answer a child's question (<code>replyTo</code> from the notice/<code>subagent_status</code>).</td><td><code>replyTo, reply</code></td></tr>
+<tr><td><code>subagent_workflow</code></td><td>Run a JS workflow: <code>runs.run(key, {agent, task})</code>, <code>runs.all([...])</code> in parallel. Top-level await, explicit return.</td><td><code>script/file/name</code></td></tr>
+<tr><td><code>contact_supervisor</code></td><td>Child asks the parent/supervisor for help or approval (model-only exposure).</td><td>—</td></tr></table>
+<h2 id="deferred">Twelve deferred tools (via tool_search)</h2>
+<p>Not declared up front; <code>tool_search</code> loads up to 8 at once. Each picks its action with <code>op</code>:</p>
+<table><tr><th>Tool</th><th><code>op</code> values</th></tr>
+<tr><td><code>subagent_schedule</code></td><td>create, list, show, history, pause, resume, run, run-due, delete</td></tr>
+<tr><td><code>subagent_mission</code></td><td>create, list, show, update, resolve-decision, attach-run, close</td></tr>
+<tr><td><code>subagent_lane</code></td><td>status, recordMerge, recordSupersession</td></tr>
+<tr><td><code>subagent_worktree</code></td><td>cleanup, discard</td></tr>
+<tr><td><code>subagent_agent_edit</code></td><td>create, update, delete, eject, disable, enable, reset</td></tr>
+<tr><td><code>subagent_refine</code></td><td>refine, show, rollback</td></tr>
+<tr><td><code>subagent_watchdog</code></td><td>status, check, configure, recommend-model</td></tr>
+<tr><td><code>subagent_inspector</code></td><td>open, command, status, close</td></tr>
+<tr><td><code>subagent_project</code></td><td>open, status, close</td></tr>
+<tr><td><code>subagent_spawn_budget</code></td><td>grant more spawns</td></tr>
+<tr><td><code>subagent_child_command</code></td><td>status, yield, cancel</td></tr>
+<tr><td><code>subagent_dismiss</code></td><td>dismiss a run</td></tr></table>
+<h2 id="agents">Builtin agents</h2>
+<table><tr><th>Agent</th><th>Use when</th></tr>
+<tr><td><code>scout</code></td><td>Fast local recon: relevant files, entry points, data flow, risks.</td></tr>
+<tr><td><code>researcher</code></td><td>Web/docs research with sources (needs pi-web-access in the child).</td></tr>
+<tr><td><code>evidence-auditor</code></td><td>Checks whether research claims are supported by their sources.</td></tr>
+<tr><td><code>worker</code></td><td>Implementation; escalates unapproved decisions instead of guessing.</td></tr>
+<tr><td><code>reviewer</code></td><td>Read-only review against task/plan, tests, edge cases, simplicity.</td></tr>
+<tr><td><code>oracle</code></td><td>Second opinion; challenges assumptions without editing.</td></tr>
+<tr><td><code>delegate</code></td><td>Lightweight general delegate, close to the parent.</td></tr></table>
+<h2 id="harness">Harness notes</h2>
+<p>One sub-agent suite per session (one-per-slot rule). Children run in the parent process (foreground) or a detached runner (background). On a single-slot local server, background children contend for the one inference slot — the harness documents this rather than disabling delegation. Phase 0 verified end-to-end: parent → child computed <code>17*23 = 391</code>.</p>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>

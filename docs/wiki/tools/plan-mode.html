@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pi-plan-mode · pi-harness Wiki · Tools</title><link rel="stylesheet" href="../style.css">
+<meta name="description" content="Sub-wiki page for pi-plan-mode in the pi-harness tool surface."></head><body>
+<header class="topbar"><a class="logo" href="../index.html">◆ pi-harness <span>Wiki</span></a>
+<nav class="topnav"><a href="../index.html">Home</a><a href="index.html">Tools</a><a href="../tool-surface.html">Tool surface</a><a href="../faq.html">FAQ</a></nav>
+<a class="gh" href="https://github.com/BigJoe-42-answer/pi-harness" target="_blank" rel="noopener">GitHub ↗</a></header>
+<div class="layout"><aside class="sidebar"><nav><div class="nav-group"><h3>Wiki</h3>
+<a href="../index.html">Home</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../tool-surface.html">Tool surface</a>
+<a href="../community-stack.html">Community stack</a>
+<a href="../approval-gate.html">Approval gate</a>
+<a href="../profiles.html">Profiles</a>
+</div><div class="nav-group"><h3>Tools</h3>
+<a href="index.html">Tools index</a>
+<a href="native.html">Pi core tools</a>
+<a href="subagents.html">pi-subagents</a>
+<a href="web-access.html">pi-web-access</a>
+<a href="browser.html">pi-agent-browser-native</a>
+<a href="protokoll.html">pi-protokoll</a>
+<a href="hermes-memory.html">pi-hermes-memory</a>
+<a href="todo.html">rpiv-todo</a>
+<a href="plan-mode.html" class="active">pi-plan-mode</a>
+<a href="checkpoints.html">pi-checkpoints</a>
+<a href="background.html">pi-background</a>
+<a href="interactive-shell.html">pi-interactive-shell</a>
+<a href="lens.html">pi-lens</a>
+<a href="harness-extensions.html">Harness-owned extensions</a>
+<a href="mcp.html">MCP tools</a>
+</div></nav>
+<div class="side-note"><strong>Provenance</strong><br>Tool names/parameters from the pinned npm tarballs (registry), cross-checked with harness reports. Verify live with <code>getAllTools()</code> — see <a href="../tool-surface.html">Tool surface</a>.</div></aside>
+<main><nav class="crumbs" aria-label="Breadcrumb">Home / Tools / pi-plan-mode</nav><h1>pi-plan-mode</h1><nav class="toc"><strong>On this page</strong><ul><li><a href="#commands">Commands</a></li><li><a href="#tools">Plan tools</a></li><li><a href="#limits">Limits</a></li></ul></nav><div class="content">
+<p class="lede"><code>@narumitw/pi-plan-mode@0.68.0</code> — plan before executing: choose tools, ask structured questions, draft a managed Markdown plan, then implement (in-place or fresh session).</p>
+<h2 id="commands">Commands</h2>
+<ul><li><code>/plan</code> — start a plan workflow; <code>/plan tools</code> — choose which tools the plan may use (do this before starting; wait for idle).</li><li><code>/plan implement</code> — implement the approved plan in the same conversation.</li><li><code>/plan</code> “start fresh” — transfer the approved plan to a new session without planning messages/tool results.</li></ul>
+<h2 id="tools">Plan tools</h2>
+<p>Two registered tools gate plan-mode behaviour: <code>plan_mode_question</code> (ask 1–3 structured questions only when the latest effective Plan contract says plan mode is active) and <code>plan_mode_complete</code> (submit a decision-ready plan, called alone as the final action). Tool visibility alone does not activate plan mode — the contract does.</p>
+<h2 id="limits">Limits</h2>
+<p>Plan mode restricts native edits to a managed Markdown draft — it is <strong>not</strong> a sandbox or confidentiality boundary. Custom editors can normalise submission keys; answers/notes can be stored in tool results. Shell overrides (<code>safeSubcommands</code>) trust a matching command <em>and its arguments</em>, not the whole pipeline — review the migration guidance before allowing custom tools.</p>
+</div>
+<footer class="pagefoot">Sub-wiki of the pi-harness wiki. Pins: pi 1.11.0, Node ≥ 22.19, repo commit <code>4907c0a</code>. pi itself is unmodified.</footer></main></div></body></html>
